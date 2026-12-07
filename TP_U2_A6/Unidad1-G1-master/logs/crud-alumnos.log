@@ -12,12 +12,268 @@
 2026-11-24 08:17:43 [main] INFO  app.Main - Iniciando Aplicaion
 2026-11-24 08:18:59 [main] INFO  app.Main - Iniciando Aplicaion
 2026-11-24 08:20:03 [AWT-EventQueue-0] INFO  views.VentanaAlta - Alumno guardado, número de control: {}
-2026-11-24 08:21:44 [main] INFO  app.Main - Iniciando Aplicaion
-2026-11-24 08:24:24 [main] INFO  app.Main - Iniciando Aplicaion
-2026-11-24 08:24:52 [main] INFO  app.Main - Iniciando Aplicaion
-2026-11-24 08:25:16 [AWT-EventQueue-0] INFO  views.VentanaAlta - Alumno guardado, número de control: {}
-2026-11-24 08:31:22 [main] INFO  app.Main - Iniciando Aplicaion
-2026-11-24 08:32:35 [main] INFO  app.Main - Iniciando Aplicaion
-2026-11-24 08:33:20 [AWT-EventQueue-0] INFO  views.VentanaAlta - Alumno guardado, número de control: {}
-2026-11-24 08:46:48 [main] INFO  app.Main - Iniciando Aplicaion
-2026-11-24 08:47:14 [AWT-EventQueue-0] INFO  views.VentanaAlta - Alumno guardado, número de control: {}
+2026-11-24 08:30:03 [main] INFO  app.Main - Iniciando Aplicaion
+2026-11-24 08:31:00 [main] INFO  app.Main - Iniciando Aplicaion
+2026-11-24 08:33:45 [AWT-EventQueue-0] INFO  views.VentanaAlta - Alumno guardado, número de control: {}
+2026-11-24 08:36:44 [main] INFO  app.Main - Iniciando Aplicaion
+2026-11-24 08:37:36 [AWT-EventQueue-0] INFO  views.VentanaAlta - Alumno guardado, número de control: {}
+2026-11-24 08:46:45 [main] INFO  app.Main - Iniciando Aplicaion
+2026-11-24 08:48:52 [AWT-EventQueue-0] INFO  views.VentanaAlta - Alumno guardado, número de control: {}
+2026-12-01 07:24:40 [main] INFO  app.Main - Iniciando Aplicaion
+2026-12-01 07:25:51 [main] INFO  app.Main - Iniciando Aplicaion
+2026-12-01 07:36:09 [main] INFO  app.Main - Iniciando Aplicaion
+2026-12-01 07:37:08 [main] INFO  app.Main - Iniciando Aplicaion
+2026-12-01 07:42:50 [main] INFO  app.Main - Iniciando Aplicaion
+2026-12-01 07:47:23 [main] INFO  app.Main - Iniciando Aplicaion
+2026-12-01 07:48:53 [main] INFO  app.Main - Iniciando Aplicaion
+2026-12-01 07:49:04 [Thread-0] ERROR v.VentanaConsulta - Error al cargar el filtro de carreras
+exception.AppException: El usuario o la contraseña son incorrectos.
+	at database.CatalogoDAO.obtenerCarreras(CatalogoDAO.java:43)
+	at controller.CatalogoController.obtenerCarreras(CatalogoController.java:17)
+	at views.VentanaConsulta.lambda$cargarCatalogos$0(VentanaConsulta.java:68)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+Caused by: java.sql.SQLException: ORA-01017: nombre de usuario/contraseña no válidos; conexión denegada
+
+https://docs.oracle.com/error-help/db/ora-01017/
+	at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:719)
+	at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:614)
+	at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:609)
+	at oracle.jdbc.driver.T4CTTIfun.processError(T4CTTIfun.java:1687)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.processError(T4CTTIoauthenticate.java:994)
+	at oracle.jdbc.driver.T4CTTIfun.receive(T4CTTIfun.java:972)
+	at oracle.jdbc.driver.T4CTTIfun.receive(T4CTTIfun.java:788)
+	at oracle.jdbc.driver.T4CTTIfun.doRPC(T4CTTIfun.java:241)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTH(T4CTTIoauthenticate.java:572)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTHWithO5Logon(T4CTTIoauthenticate.java:1845)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTH(T4CTTIoauthenticate.java:1592)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTH(T4CTTIoauthenticate.java:1532)
+	at oracle.jdbc.driver.T4CConnection.authenticateWithPassword(T4CConnection.java:2609)
+	at oracle.jdbc.driver.T4CConnection.authenticateUserForLogon(T4CConnection.java:2546)
+	at oracle.jdbc.driver.T4CConnection.logon(T4CConnection.java:1270)
+	at oracle.jdbc.driver.PhysicalConnection.connect(PhysicalConnection.java:1250)
+	at oracle.jdbc.driver.T4CDriverExtension.getConnection(T4CDriverExtension.java:107)
+	at oracle.jdbc.driver.OracleDriver.connect(OracleDriver.java:817)
+	at oracle.jdbc.driver.OracleDriver.connect(OracleDriver.java:720)
+	at java.sql/java.sql.DriverManager.getConnection(DriverManager.java:613)
+	at java.sql/java.sql.DriverManager.getConnection(DriverManager.java:199)
+	at database.Conexion.obtenerConexion(Conexion.java:15)
+	at database.CatalogoDAO.obtenerCarreras(CatalogoDAO.java:34)
+	... 3 common frames omitted
+2026-12-01 07:54:33 [main] INFO  app.Main - Iniciando Aplicaion
+2026-12-01 07:54:41 [Thread-0] ERROR v.VentanaConsulta - Error al cargar el filtro de carreras
+exception.AppException: El usuario o la contraseña son incorrectos.
+	at database.CatalogoDAO.obtenerCarreras(CatalogoDAO.java:43)
+	at controller.CatalogoController.obtenerCarreras(CatalogoController.java:17)
+	at views.VentanaConsulta.lambda$cargarCatalogos$0(VentanaConsulta.java:68)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+Caused by: java.sql.SQLException: ORA-01017: nombre de usuario/contraseña no válidos; conexión denegada
+
+https://docs.oracle.com/error-help/db/ora-01017/
+	at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:719)
+	at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:614)
+	at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:609)
+	at oracle.jdbc.driver.T4CTTIfun.processError(T4CTTIfun.java:1687)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.processError(T4CTTIoauthenticate.java:994)
+	at oracle.jdbc.driver.T4CTTIfun.receive(T4CTTIfun.java:972)
+	at oracle.jdbc.driver.T4CTTIfun.receive(T4CTTIfun.java:788)
+	at oracle.jdbc.driver.T4CTTIfun.doRPC(T4CTTIfun.java:241)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTH(T4CTTIoauthenticate.java:572)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTHWithO5Logon(T4CTTIoauthenticate.java:1845)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTH(T4CTTIoauthenticate.java:1592)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTH(T4CTTIoauthenticate.java:1532)
+	at oracle.jdbc.driver.T4CConnection.authenticateWithPassword(T4CConnection.java:2609)
+	at oracle.jdbc.driver.T4CConnection.authenticateUserForLogon(T4CConnection.java:2546)
+	at oracle.jdbc.driver.T4CConnection.logon(T4CConnection.java:1270)
+	at oracle.jdbc.driver.PhysicalConnection.connect(PhysicalConnection.java:1250)
+	at oracle.jdbc.driver.T4CDriverExtension.getConnection(T4CDriverExtension.java:107)
+	at oracle.jdbc.driver.OracleDriver.connect(OracleDriver.java:817)
+	at oracle.jdbc.driver.OracleDriver.connect(OracleDriver.java:720)
+	at java.sql/java.sql.DriverManager.getConnection(DriverManager.java:613)
+	at java.sql/java.sql.DriverManager.getConnection(DriverManager.java:199)
+	at database.Conexion.obtenerConexion(Conexion.java:15)
+	at database.CatalogoDAO.obtenerCarreras(CatalogoDAO.java:34)
+	... 3 common frames omitted
+2026-12-01 08:22:22 [main] INFO  app.Main - Iniciando Aplicaion
+2026-12-01 08:22:32 [AWT-EventQueue-0] ERROR v.VentanaConsulta - Error al cargar el filtro de carreras
+java.util.concurrent.ExecutionException: exception.AppException: El usuario o la contraseña son incorrectos.
+	at java.base/java.util.concurrent.FutureTask.report(FutureTask.java:124)
+	at java.base/java.util.concurrent.FutureTask.get(FutureTask.java:193)
+	at java.desktop/javax.swing.SwingWorker.get(SwingWorker.java:610)
+	at views.VentanaConsulta$1.done(VentanaConsulta.java:75)
+	at java.desktop/javax.swing.SwingWorker$4.run(SwingWorker.java:747)
+	at java.desktop/javax.swing.SwingWorker$DoSubmitAccumulativeRunnable.run(SwingWorker.java:837)
+	at java.desktop/sun.swing.AccumulativeRunnable.run(AccumulativeRunnable.java:112)
+	at java.desktop/javax.swing.SwingWorker$DoSubmitAccumulativeRunnable.actionPerformed(SwingWorker.java:847)
+	at java.desktop/javax.swing.Timer.fireActionPerformed(Timer.java:289)
+	at java.desktop/javax.swing.Timer$DoPostEvent.run(Timer.java:221)
+	at java.desktop/java.awt.event.InvocationEvent.dispatch(InvocationEvent.java:323)
+	at java.desktop/java.awt.EventQueue.dispatchEventImpl(EventQueue.java:723)
+	at java.desktop/java.awt.EventQueue.dispatchEvent(EventQueue.java:702)
+	at java.desktop/java.awt.EventDispatchThread.pumpOneEventForFilters(EventDispatchThread.java:203)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForFilter(EventDispatchThread.java:124)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForHierarchy(EventDispatchThread.java:113)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:109)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:101)
+	at java.desktop/java.awt.EventDispatchThread.run(EventDispatchThread.java:90)
+Caused by: exception.AppException: El usuario o la contraseña son incorrectos.
+	at database.CatalogoDAO.obtenerCarreras(CatalogoDAO.java:43)
+	at controller.CatalogoController.obtenerCarreras(CatalogoController.java:17)
+	at views.VentanaConsulta$1.doInBackground(VentanaConsulta.java:66)
+	at views.VentanaConsulta$1.doInBackground(VentanaConsulta.java:60)
+	at java.desktop/javax.swing.SwingWorker$1.call(SwingWorker.java:303)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:328)
+	at java.desktop/javax.swing.SwingWorker.run(SwingWorker.java:340)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+Caused by: java.sql.SQLException: ORA-01017: nombre de usuario/contraseña no válidos; conexión denegada
+
+https://docs.oracle.com/error-help/db/ora-01017/
+	at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:719)
+	at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:614)
+	at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:609)
+	at oracle.jdbc.driver.T4CTTIfun.processError(T4CTTIfun.java:1687)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.processError(T4CTTIoauthenticate.java:994)
+	at oracle.jdbc.driver.T4CTTIfun.receive(T4CTTIfun.java:972)
+	at oracle.jdbc.driver.T4CTTIfun.receive(T4CTTIfun.java:788)
+	at oracle.jdbc.driver.T4CTTIfun.doRPC(T4CTTIfun.java:241)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTH(T4CTTIoauthenticate.java:572)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTHWithO5Logon(T4CTTIoauthenticate.java:1845)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTH(T4CTTIoauthenticate.java:1592)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTH(T4CTTIoauthenticate.java:1532)
+	at oracle.jdbc.driver.T4CConnection.authenticateWithPassword(T4CConnection.java:2609)
+	at oracle.jdbc.driver.T4CConnection.authenticateUserForLogon(T4CConnection.java:2546)
+	at oracle.jdbc.driver.T4CConnection.logon(T4CConnection.java:1270)
+	at oracle.jdbc.driver.PhysicalConnection.connect(PhysicalConnection.java:1250)
+	at oracle.jdbc.driver.T4CDriverExtension.getConnection(T4CDriverExtension.java:107)
+	at oracle.jdbc.driver.OracleDriver.connect(OracleDriver.java:817)
+	at oracle.jdbc.driver.OracleDriver.connect(OracleDriver.java:720)
+	at java.sql/java.sql.DriverManager.getConnection(DriverManager.java:613)
+	at java.sql/java.sql.DriverManager.getConnection(DriverManager.java:199)
+	at database.Conexion.obtenerConexion(Conexion.java:15)
+	at database.CatalogoDAO.obtenerCarreras(CatalogoDAO.java:34)
+	... 9 common frames omitted
+2026-12-01 08:22:51 [main] INFO  app.Main - Iniciando Aplicaion
+2026-12-01 08:28:57 [main] INFO  app.Main - Iniciando Aplicaion
+2026-12-01 08:29:05 [AWT-EventQueue-0] ERROR v.VentanaConsulta - Error al cargar el filtro de carreras
+java.util.concurrent.ExecutionException: exception.AppException: El usuario o la contraseña son incorrectos.
+	at java.base/java.util.concurrent.FutureTask.report(FutureTask.java:124)
+	at java.base/java.util.concurrent.FutureTask.get(FutureTask.java:193)
+	at java.desktop/javax.swing.SwingWorker.get(SwingWorker.java:610)
+	at views.VentanaConsulta$1.done(VentanaConsulta.java:75)
+	at java.desktop/javax.swing.SwingWorker$4.run(SwingWorker.java:747)
+	at java.desktop/javax.swing.SwingWorker$DoSubmitAccumulativeRunnable.run(SwingWorker.java:837)
+	at java.desktop/sun.swing.AccumulativeRunnable.run(AccumulativeRunnable.java:112)
+	at java.desktop/javax.swing.SwingWorker$DoSubmitAccumulativeRunnable.actionPerformed(SwingWorker.java:847)
+	at java.desktop/javax.swing.Timer.fireActionPerformed(Timer.java:289)
+	at java.desktop/javax.swing.Timer$DoPostEvent.run(Timer.java:221)
+	at java.desktop/java.awt.event.InvocationEvent.dispatch(InvocationEvent.java:323)
+	at java.desktop/java.awt.EventQueue.dispatchEventImpl(EventQueue.java:723)
+	at java.desktop/java.awt.EventQueue.dispatchEvent(EventQueue.java:702)
+	at java.desktop/java.awt.EventDispatchThread.pumpOneEventForFilters(EventDispatchThread.java:203)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForFilter(EventDispatchThread.java:124)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForHierarchy(EventDispatchThread.java:113)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:109)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:101)
+	at java.desktop/java.awt.EventDispatchThread.run(EventDispatchThread.java:90)
+Caused by: exception.AppException: El usuario o la contraseña son incorrectos.
+	at database.CatalogoDAO.obtenerCarreras(CatalogoDAO.java:43)
+	at controller.CatalogoController.obtenerCarreras(CatalogoController.java:17)
+	at views.VentanaConsulta$1.doInBackground(VentanaConsulta.java:66)
+	at views.VentanaConsulta$1.doInBackground(VentanaConsulta.java:60)
+	at java.desktop/javax.swing.SwingWorker$1.call(SwingWorker.java:303)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:328)
+	at java.desktop/javax.swing.SwingWorker.run(SwingWorker.java:340)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+Caused by: java.sql.SQLException: ORA-01017: nombre de usuario/contraseña no válidos; conexión denegada
+
+https://docs.oracle.com/error-help/db/ora-01017/
+	at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:719)
+	at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:614)
+	at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:609)
+	at oracle.jdbc.driver.T4CTTIfun.processError(T4CTTIfun.java:1687)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.processError(T4CTTIoauthenticate.java:994)
+	at oracle.jdbc.driver.T4CTTIfun.receive(T4CTTIfun.java:972)
+	at oracle.jdbc.driver.T4CTTIfun.receive(T4CTTIfun.java:788)
+	at oracle.jdbc.driver.T4CTTIfun.doRPC(T4CTTIfun.java:241)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTH(T4CTTIoauthenticate.java:572)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTHWithO5Logon(T4CTTIoauthenticate.java:1845)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTH(T4CTTIoauthenticate.java:1592)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTH(T4CTTIoauthenticate.java:1532)
+	at oracle.jdbc.driver.T4CConnection.authenticateWithPassword(T4CConnection.java:2609)
+	at oracle.jdbc.driver.T4CConnection.authenticateUserForLogon(T4CConnection.java:2546)
+	at oracle.jdbc.driver.T4CConnection.logon(T4CConnection.java:1270)
+	at oracle.jdbc.driver.PhysicalConnection.connect(PhysicalConnection.java:1250)
+	at oracle.jdbc.driver.T4CDriverExtension.getConnection(T4CDriverExtension.java:107)
+	at oracle.jdbc.driver.OracleDriver.connect(OracleDriver.java:817)
+	at oracle.jdbc.driver.OracleDriver.connect(OracleDriver.java:720)
+	at java.sql/java.sql.DriverManager.getConnection(DriverManager.java:613)
+	at java.sql/java.sql.DriverManager.getConnection(DriverManager.java:199)
+	at database.Conexion.obtenerConexion(Conexion.java:15)
+	at database.CatalogoDAO.obtenerCarreras(CatalogoDAO.java:34)
+	... 9 common frames omitted
+2026-12-01 08:30:26 [main] INFO  app.Main - Iniciando Aplicaion
+2026-12-01 08:34:45 [main] INFO  app.Main - Iniciando Aplicaion
+2026-12-01 08:34:49 [AWT-EventQueue-0] ERROR v.VentanaConsulta - Error al cargar el filtro de carreras
+java.util.concurrent.ExecutionException: exception.AppException: El usuario o la contraseña son incorrectos.
+	at java.base/java.util.concurrent.FutureTask.report(FutureTask.java:124)
+	at java.base/java.util.concurrent.FutureTask.get(FutureTask.java:193)
+	at java.desktop/javax.swing.SwingWorker.get(SwingWorker.java:610)
+	at views.VentanaConsulta$1.done(VentanaConsulta.java:75)
+	at java.desktop/javax.swing.SwingWorker$4.run(SwingWorker.java:747)
+	at java.desktop/javax.swing.SwingWorker$DoSubmitAccumulativeRunnable.run(SwingWorker.java:837)
+	at java.desktop/sun.swing.AccumulativeRunnable.run(AccumulativeRunnable.java:112)
+	at java.desktop/javax.swing.SwingWorker$DoSubmitAccumulativeRunnable.actionPerformed(SwingWorker.java:847)
+	at java.desktop/javax.swing.Timer.fireActionPerformed(Timer.java:289)
+	at java.desktop/javax.swing.Timer$DoPostEvent.run(Timer.java:221)
+	at java.desktop/java.awt.event.InvocationEvent.dispatch(InvocationEvent.java:323)
+	at java.desktop/java.awt.EventQueue.dispatchEventImpl(EventQueue.java:723)
+	at java.desktop/java.awt.EventQueue.dispatchEvent(EventQueue.java:702)
+	at java.desktop/java.awt.EventDispatchThread.pumpOneEventForFilters(EventDispatchThread.java:203)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForFilter(EventDispatchThread.java:124)
+	at java.desktop/java.awt.EventDispatchThread.pumpEventsForHierarchy(EventDispatchThread.java:113)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:109)
+	at java.desktop/java.awt.EventDispatchThread.pumpEvents(EventDispatchThread.java:101)
+	at java.desktop/java.awt.EventDispatchThread.run(EventDispatchThread.java:90)
+Caused by: exception.AppException: El usuario o la contraseña son incorrectos.
+	at database.CatalogoDAO.obtenerCarreras(CatalogoDAO.java:43)
+	at controller.CatalogoController.obtenerCarreras(CatalogoController.java:17)
+	at views.VentanaConsulta$1.doInBackground(VentanaConsulta.java:66)
+	at views.VentanaConsulta$1.doInBackground(VentanaConsulta.java:60)
+	at java.desktop/javax.swing.SwingWorker$1.call(SwingWorker.java:303)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:328)
+	at java.desktop/javax.swing.SwingWorker.run(SwingWorker.java:340)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+Caused by: java.sql.SQLException: ORA-01017: nombre de usuario/contraseña no válidos; conexión denegada
+
+https://docs.oracle.com/error-help/db/ora-01017/
+	at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:719)
+	at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:614)
+	at oracle.jdbc.driver.T4CTTIoer11.processError(T4CTTIoer11.java:609)
+	at oracle.jdbc.driver.T4CTTIfun.processError(T4CTTIfun.java:1687)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.processError(T4CTTIoauthenticate.java:994)
+	at oracle.jdbc.driver.T4CTTIfun.receive(T4CTTIfun.java:972)
+	at oracle.jdbc.driver.T4CTTIfun.receive(T4CTTIfun.java:788)
+	at oracle.jdbc.driver.T4CTTIfun.doRPC(T4CTTIfun.java:241)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTH(T4CTTIoauthenticate.java:572)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTHWithO5Logon(T4CTTIoauthenticate.java:1845)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTH(T4CTTIoauthenticate.java:1592)
+	at oracle.jdbc.driver.T4CTTIoauthenticate.doOAUTH(T4CTTIoauthenticate.java:1532)
+	at oracle.jdbc.driver.T4CConnection.authenticateWithPassword(T4CConnection.java:2609)
+	at oracle.jdbc.driver.T4CConnection.authenticateUserForLogon(T4CConnection.java:2546)
+	at oracle.jdbc.driver.T4CConnection.logon(T4CConnection.java:1270)
+	at oracle.jdbc.driver.PhysicalConnection.connect(PhysicalConnection.java:1250)
+	at oracle.jdbc.driver.T4CDriverExtension.getConnection(T4CDriverExtension.java:107)
+	at oracle.jdbc.driver.OracleDriver.connect(OracleDriver.java:817)
+	at oracle.jdbc.driver.OracleDriver.connect(OracleDriver.java:720)
+	at java.sql/java.sql.DriverManager.getConnection(DriverManager.java:613)
+	at java.sql/java.sql.DriverManager.getConnection(DriverManager.java:199)
+	at database.Conexion.obtenerConexion(Conexion.java:15)
+	at database.CatalogoDAO.obtenerCarreras(CatalogoDAO.java:34)
+	... 9 common frames omitted
+2026-12-01 08:35:15 [main] INFO  app.Main - Iniciando Aplicaion
+2026-12-01 08:35:46 [main] INFO  app.Main - Iniciando Aplicaion

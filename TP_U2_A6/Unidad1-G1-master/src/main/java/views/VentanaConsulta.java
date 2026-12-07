@@ -7,7 +7,10 @@ import exception.AppException;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableModel;
 import model.Alumno;
 import model.AlumnoResumen;
@@ -19,7 +22,8 @@ import org.slf4j.LoggerFactory;
  *
  * @author Cristopher
  */
-public class VentanaConsulta extends javax.swing.JFrame {
+public class VentanaConsulta extends javax.swing.JFrame
+{
 
     private static final Logger log = LoggerFactory.getLogger(VentanaConsulta.class);
     private AlumnoController controllerConsulta;
@@ -27,7 +31,8 @@ public class VentanaConsulta extends javax.swing.JFrame {
     /**
      * Creates new form VentanaConsulta1
      */
-    public VentanaConsulta(AlumnoController controller) throws AppException {
+    public VentanaConsulta(AlumnoController controller) throws AppException
+    {
         initComponents();
         setSize(674, 547);
         controllerConsulta = controller;
@@ -36,40 +41,112 @@ public class VentanaConsulta extends javax.swing.JFrame {
         setResizable(false);
         cargarCatalogos();
     }
+//-------------------------------------------------------------------------------
 
-    private void cargarCatalogos() throws AppException {
-        List<ItemCatalogo> carreras = new ArrayList<>(new CatalogoController().obtenerCarreras());
-        carreras.add(new ItemCatalogo(0, "Todas las carreras"));
-        jCbFiltroCarrera.setModel(new javax.swing.DefaultComboBoxModel<>(carreras.toArray(new ItemCatalogo[0])));
+    private void cargarCatalogos()
+    {
+
+        System.out.println("cargarCatalogos corre en el hilo: " + Thread.currentThread().getName());
+
+        jCbFiltroCarrera.setModel(new javax.swing.DefaultComboBoxModel<>(
+                new ItemCatalogo[]
+                {
+                    new ItemCatalogo(0, "Cargando...")
+                }));
+        jCbFiltroCarrera.setEnabled(false);
+        jBBuscar.setEnabled(false);
+
+        SwingWorker<List<ItemCatalogo>, Void> worker = new SwingWorker<>()
+        {
+
+            @Override
+            protected List<ItemCatalogo> doInBackground() throws AppException
+            {
+                System.out.println("doInBackground corre en el hilo: " + Thread.currentThread().getName());
+                return new CatalogoController().obtenerCarreras();
+            }
+
+            @Override
+            protected void done()
+            {
+                System.out.println("done corre en el hilo: " + Thread.currentThread().getName());
+                try
+                {
+                    List<ItemCatalogo> carreras = get();
+                    jCbFiltroCarrera.setModel(new javax.swing.DefaultComboBoxModel<>(
+                            carreras.toArray(new ItemCatalogo[0])));
+                    jCbFiltroCarrera.setEnabled(true);
+                    jBBuscar.setEnabled(true);
+
+                } catch (InterruptedException e)
+                {
+                    Thread.currentThread().interrupt();
+
+                } catch (ExecutionException e)
+                {
+                    Throwable causa = e.getCause();
+                    String msg = (causa instanceof AppException)
+                            ? causa.getMessage()
+                            : "Error inesperado al cargar las carreras.";
+                    log.error("Error al cargar el filtro de carreras", e);
+
+                    jCbFiltroCarrera.setModel(new javax.swing.DefaultComboBoxModel<>(
+                            new ItemCatalogo[]
+                            {
+                                new ItemCatalogo(0, "Error al cargar")
+                            }));
+                    JOptionPane.showMessageDialog(VentanaConsulta.this, msg,
+                            "Error", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        };
+
+        worker.execute();
     }
+//-------------------------------------------------------------------------------
 
-    public void cargarTabla(int idCarrera) {
-        String[] columnas = {"No.Control", "Nombre", "Correo", "Carrera", "Materias"};
+    public void cargarTabla(int idCarrera)
+    {
+        String[] columnas =
+        {
+            "No.Control", "Nombre", "Correo", "Carrera", "Materias"
+        };
         DefaultTableModel modelo = new DefaultTableModel(columnas, 0);
 
         List<AlumnoResumen> lista;
 
-        try {
+        try
+        {
             lista = controllerConsulta.consultarPorCarrera(idCarrera);
-        } catch (Exception e) {
+        } catch (Exception e)
+        {
 //            log.error("Error al consultar los alumnos",e);
             JOptionPane.showMessageDialog(this,
-                     e.getMessage(),
-                     "Error",
-                     JOptionPane.ERROR_MESSAGE);
+                    e.getMessage(),
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE);
             return;
         }
 
-        if (lista.isEmpty()) {
-            String[] columnaVacia = {""};
+        if (lista.isEmpty())
+        {
+            String[] columnaVacia =
+            {
+                ""
+            };
             DefaultTableModel modeloVacio = new DefaultTableModel(columnaVacia, 0);
-            modeloVacio.addRow(new Object[]{"No existen estudiantes registrados"});
+            modeloVacio.addRow(new Object[]
+            {
+                "No existen estudiantes registrados"
+            });
             jTableAlumnos.setModel(modeloVacio);
             return;
         }
 
-        for (AlumnoResumen alumno : lista) {
-            Object[] fila = {
+        for (AlumnoResumen alumno : lista)
+        {
+            Object[] fila =
+            {
                 alumno.getNo_control(),
                 alumno.getNombre(),
                 alumno.getCorreo(),
@@ -81,30 +158,38 @@ public class VentanaConsulta extends javax.swing.JFrame {
 
         jTableAlumnos.setModel(modelo);
 
-        jTableAlumnos.getColumn("Materias").setCellRenderer(new javax.swing.table.TableCellRenderer() {
-            public java.awt.Component getTableCellRendererComponent(javax.swing.JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+        jTableAlumnos.getColumn("Materias").setCellRenderer(new javax.swing.table.TableCellRenderer()
+        {
+            public java.awt.Component getTableCellRendererComponent(javax.swing.JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column)
+            {
                 javax.swing.JButton boton = new javax.swing.JButton("Ver");
                 return boton;
             }
         });
 
-        jTableAlumnos.getColumn("Materias").setCellEditor(new javax.swing.DefaultCellEditor(new javax.swing.JCheckBox()) {
-            public java.awt.Component getTableCellEditorComponent(javax.swing.JTable table, Object value, boolean isSelected, int row, int column) {
+        jTableAlumnos.getColumn("Materias").setCellEditor(new javax.swing.DefaultCellEditor(new javax.swing.JCheckBox())
+        {
+            public java.awt.Component getTableCellEditorComponent(javax.swing.JTable table, Object value, boolean isSelected, int row, int column)
+            {
                 javax.swing.JButton boton = new javax.swing.JButton("Ver");
-                                boton.addActionListener(e -> {
+                boton.addActionListener(e ->
+                {
                     String noControl = table.getValueAt(row, 0).toString();
                     String nombre = table.getValueAt(row, 1).toString();
 
-                    try {
+                    try
+                    {
                         List<ItemCatalogo> lista = controllerConsulta.consultarMaterias(noControl);
 
                         StringBuilder materias = new StringBuilder("Materias inscritas:\n\n");
-                        for (ItemCatalogo materia : lista) {
+                        for (ItemCatalogo materia : lista)
+                        {
                             materias.append("- ").append(materia).append("\n");
                         }
 
                         javax.swing.JOptionPane.showMessageDialog(jTableAlumnos, materias.toString(), "Materias de " + nombre, javax.swing.JOptionPane.INFORMATION_MESSAGE);
-                    } catch (AppException ex) {
+                    } catch (AppException ex)
+                    {
                         log.error("Error al consultar las materias", ex);
                         javax.swing.JOptionPane.showMessageDialog(jTableAlumnos, ex.getMessage(), "Error", javax.swing.JOptionPane.ERROR_MESSAGE);
                     }
@@ -265,23 +350,29 @@ public class VentanaConsulta extends javax.swing.JFrame {
         int fila = jTableAlumnos.getSelectedRow();
         int columna = jTableAlumnos.getSelectedColumn();
 
-        if (fila >= 0 || columna != 5) {
+        if (fila >= 0 || columna != 5)
+        {
             String noControl = jTableAlumnos.getValueAt(fila, 0).toString();
-            if (noControl.equals("SIN REGISTROS")) {
+            if (noControl.equals("SIN REGISTROS"))
+            {
                 return;
             }
 
             model.Alumno alumnoSeleccionado = null;
-            for (model.Alumno alumno : controllerConsulta.consultarAlumnos()) {
-                if (alumno.getNoControl().equals(noControl)) {
+            for (model.Alumno alumno : controllerConsulta.consultarAlumnos())
+            {
+                if (alumno.getNoControl().equals(noControl))
+                {
                     alumnoSeleccionado = alumno;
                     break;
                 }
             }
 
-            if (alumnoSeleccionado != null) {
+            if (alumnoSeleccionado != null)
+            {
                 String mensaje = "Materias: \n";
-                for (ItemCatalogo materia : alumnoSeleccionado.getMaterias()) {
+                for (ItemCatalogo materia : alumnoSeleccionado.getMaterias())
+                {
                     mensaje += "- " + materia + "\n";
                 }
                 javax.swing.JOptionPane.showMessageDialog(this,
@@ -301,11 +392,12 @@ public class VentanaConsulta extends javax.swing.JFrame {
 
     private void jBBuscarActionPerformed(java.awt.event.ActionEvent evt)//GEN-FIRST:event_jBBuscarActionPerformed
     {//GEN-HEADEREND:event_jBBuscarActionPerformed
-        if (jCbFiltroCarrera.getSelectedIndex() <= 0) {
+        if (jCbFiltroCarrera.getSelectedIndex() <= 0)
+        {
             JOptionPane.showMessageDialog(this,
-                     "Debe seleccionar una carrera.",
-                     "Campo requerido",
-                     JOptionPane.WARNING_MESSAGE);
+                    "Debe seleccionar una carrera.",
+                    "Campo requerido",
+                    JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -316,7 +408,8 @@ public class VentanaConsulta extends javax.swing.JFrame {
     private void jButtonExportarPDFActionPerformed(java.awt.event.ActionEvent evt)//GEN-FIRST:event_jButtonExportarPDFActionPerformed
     {//GEN-HEADEREND:event_jButtonExportarPDFActionPerformed
         ItemCatalogo carreraSeleccionada = (ItemCatalogo) jCbFiltroCarrera.getSelectedItem();
-        if (carreraSeleccionada == null || jCbFiltroCarrera.getSelectedIndex() <= 0) {
+        if (carreraSeleccionada == null || jCbFiltroCarrera.getSelectedIndex() <= 0)
+        {
             JOptionPane.showMessageDialog(this, "Necesitas seleccionar una carrera");
             return;
         }
