@@ -1,996 +1,1159 @@
-# Guía de estudio: CRUD con Java + JDBC + Oracle (U3 y U4)
+# Guía de estudio — Examen U3/U4: CRUD con Java Swing + JDBC + Oracle
 
-Basada en la guía "Alpha - Comandos" y en el proyecto `TP_U2_A6/Unidad1-G1-master`.
+Basada en:
+- `U3_y_U4 - Guía - Alpha - Comandos.java` (plantillas)
+- `TP_U2_A6/CRUD - Proyecto/` (esquema, inserts, SELECT, INSERT, SP)
+- `TP_U2_A6/Practicas/` (A2 conexión, A3 MVC, A4 excepciones, A5 toString, A6 catálogos, A8 domicilio)
+- `TP_U2_A6/Unidad1-G1-master/` (el proyecto)
+
+**Formato del examen:** un proyecto parecido a este, al que hay que hacerle cambios o agregarle funciones al CRUD.
+Por eso la guía va de lo general a las "recetas" de cambios típicos (sección 9).
 
 ---
 
 ## Índice
 
-1. [Mapa del proyecto (arquitectura por capas)](#1-mapa-del-proyecto)
-2. [Explicación de cada sección de la guía](#2-la-guía-sección-por-sección)
-3. [El CRUD del proyecto, operación por operación](#3-el-crud-del-proyecto)
-4. [Lo que falta: UPDATE y DELETE contra la BD (código listo)](#4-completar-update-y-delete)
-5. [Cómo armar un proyecto igual desde cero](#5-armar-un-proyecto-desde-cero)
-6. [Errores que tiene el proyecto (buenos para practicar)](#6-errores-del-proyecto)
-7. [Preguntas tipo examen](#7-preguntas-tipo-examen)
+0. [Plan de estudio rápido](#0-plan-de-estudio-rápido)
+1. [Cómo se construyó el proyecto (ruta de las prácticas)](#1-cómo-se-construyó-el-proyecto)
+2. [La base de datos real](#2-la-base-de-datos-real)
+3. [Arquitectura MVC y flujo de excepciones](#3-arquitectura-mvc-y-flujo-de-excepciones)
+4. [La guía de comandos, explicada](#4-la-guía-de-comandos-explicada)
+5. [Modelo: ItemCatalogo, toString, Alumno, Domicilio](#5-modelo)
+6. [CREATE — dos formas de dar de alta](#6-create--alta)
+7. [READ — consultas](#7-read--consultas)
+8. [UPDATE y DELETE — lo que falta en el proyecto](#8-update-y-delete)
+9. [Recetas de cambios típicos de examen](#9-recetas-de-cambios-típicos-de-examen)
+10. [Hilos (SwingWorker)](#10-hilos-swingworker)
+11. [Errores frecuentes y cómo diagnosticarlos](#11-errores-frecuentes-y-cómo-diagnosticarlos)
+12. [Fallas que ya tiene el proyecto](#12-fallas-que-ya-tiene-el-proyecto)
+13. [Preguntas teóricas](#13-preguntas-teóricas)
+14. [Simulacro de examen](#14-simulacro-de-examen)
 
 ---
 
-## 1. Mapa del proyecto
+## 0. Plan de estudio rápido
 
-```
-src/main/java/
-├── app/          Main.java              → arranca la app (FlatLaf + VentanaHome)
-├── model/        Alumno, AlumnoResumen, ItemCatalogo, Domicilio   → solo datos (POJOs)
-├── database/     Conexion.java          → abre la conexión a Oracle
-│                 AlumnoDAO.java         → SQL de alumnos (CRUD)
-│                 CatalogoDAO.java       → SQL de catálogos (carreras, materias)
-├── controller/   AlumnoController, CatalogoController → intermediario vista ↔ DAO
-├── exception/    AppException           → excepción propia de la app
-│                 MensajesError          → traduce errores ORA-xxxxx a español
-└── views/        VentanaHome, VentanaAlta, VentanaConsulta, VentanaEdicion, VentanaBaja
-src/main/resources/
-└── logback.xml   → configuración del log (consola + archivo logs/crud-alumnos.log)
-```
+1. Ejecuta el script `B0 - Esquema General` y luego `C2 - Restaurar Datos` → tienes 2 alumnos (Maria y Carlos).
+2. Ejecuta `C4` (el procedimiento `SP_INSERTAR_ALUMNO`).
+3. Corre `PruebaConexion` → debe imprimir `Respuesta de BD: true`.
+4. Abre la app: haz un alta y una consulta.
+5. Implementa la sección 8 (buscar, editar, eliminar contra la BD).
+6. Haz al menos 3 recetas de la sección 9 (recomendado: 9.2 sexo, 9.4 baja lógica, 9.6 buscar por nombre).
+7. Haz el simulacro (sección 14) con el reloj corriendo.
 
-### El flujo de una operación (memorízalo, es la idea central)
-
-```
- [Vista]  --objeto Alumno-->  [Controller]  ----->  [DAO]  --SQL-->  [Oracle]
-   ▲                                                  │
-   │                                    SQLException  │
-   └──── AppException (mensaje en español) ◄──────────┘
-         (MensajesError.traducir(e))
-```
-
-| Capa | Qué hace | Qué NO hace |
-|------|----------|-------------|
-| **Vista** (`views`) | Lee los campos, valida, arma el objeto, muestra mensajes | No escribe SQL |
-| **Controller** | Recibe el objeto y llama al DAO (puede agregar lógica, p. ej. el "Seleccione una carrera") | No toca componentes Swing |
-| **DAO** (`database`) | Escribe el SQL, usa `PreparedStatement`, convierte `ResultSet` → objetos | No muestra `JOptionPane` |
-| **Model** | Guarda datos (atributos + getters) | No tiene lógica |
-| **Exception** | Convierte el error técnico de Oracle en un mensaje para el usuario | — |
-
-### Tablas que usa el proyecto (deducidas del SQL del código)
-
-```
-CAT_CARRERAS        (ID_CARRERA PK, NOMBRE_CARRERA, ESTATUS 'S'/'N')
-CAT_MATERIAS        (ID_MATERIA PK, NOMBRE, ESTATUS 'S'/'N')
-ESTUDIANTES         (NO_CONTROL PK, NOMBRE, CORREO UNIQUE, ID_CARRERA FK, promedio, fecha nac., calle)
-ESTUDIANTE_MATERIA  (NO_CONTROL FK, ID_MATERIA FK)      ← relación muchos a muchos
-```
-
-> Los nombres exactos de las columnas de promedio, fecha y calle no aparecen en el código
-> (los maneja el procedimiento `SP_INSERTAR_ALUMNO`). En esta guía uso `PROMEDIO`,
-> `FECHA_NACIMIENTO` y `CALLE`; ajústalos a tu script de BD.
+Cada vez que algo truene, regresa a la sección 11.
 
 ---
 
-## 2. La guía sección por sección
+## 1. Cómo se construyó el proyecto
 
-### 2.1 Conversiones (String → número)
+Las prácticas siguen el orden en que se armó el proyecto. En el examen te conviene seguir ese **mismo orden** cuando agregues algo nuevo:
 
-```java
-int    edad     = Integer.parseInt("20");
-double promedio = Double.parseDouble("9.5");
-long   grande   = Long.parseLong("123456789012");
+| Práctica | Qué se agregó | Archivos que tocó |
+|---|---|---|
+| **A2** Conexión BD | Usuario Oracle `TP_U3_AD`, catálogos, dependencia `ojdbc11`, clase `Conexion` | script SQL, `pom.xml`, `database/Conexion` |
+| **A3** MVC | Separar Ventana / Controller / DAO / Model | paquetes |
+| **A4** Excepciones | `AppException`, `MensajesError`, `throws` en DAO y Controller, `try/catch` en la vista | `exception/*`, DAO, Controller, Vistas |
+| **A5** toString | Entender por qué un combo muestra el nombre | `Fruta` (prueba) |
+| **A6** Catálogos relacionales | Pasar de `List<String>` a `List<ItemCatalogo>` (id + nombre) | `model/ItemCatalogo`, `CatalogoDAO`, `CatalogoController`, Type Parameters del combo y la lista |
+| **A8** Domicilio | Nuevo objeto `Domicilio` dentro de `Alumno`, campo `jTxt_Calle` | `model/Domicilio`, `Alumno`, `VentanaAlta` (y "las ventanas con error") |
+| **B0** Esquema | Tablas `ESTUDIANTES`, `DOMICILIO`, `ESTUDIANTE_MATERIA` | script |
+| **B1-A** SELECT | Consulta por carrera → `AlumnoResumen` + tabla | `AlumnoDAO.consultarPorCarrera`, `VentanaConsulta.cargarTabla` |
+| **B1-B** SELECT | Materias de un alumno (botón "Ver") | `AlumnoDAO.consultarMaterias` |
+| **C1/C2** | IDENTITY y restaurar datos de prueba | scripts |
+| **C3** INSERT | Alta con transacción manual y `getGeneratedKeys` | `AlumnoDAO.insertar` |
+| **C4** INSERT con SP | Alta con procedimiento almacenado | `SP_INSERTAR_ALUMNO`, `CallableStatement` |
+
+**Regla para cualquier cambio en el examen (de abajo hacia arriba):**
+
+```
+1. BD (ALTER TABLE / nuevo SELECT / SP)  →  pruébalo primero en SQL Developer
+2. Model (atributo + constructor + getter)
+3. DAO (SQL + setXxx/getXxx)
+4. Controller (método que llama al DAO)
+5. Vista (componente en Design + leer/validar/mostrar)
+6. Arreglar lo que marque error de compilación (practica A8: "actualizar las ventanas con error")
 ```
 
-- Todo lo que viene de un `JTextField` es **String** (`getText()`), por eso hay que convertir.
-- Si el texto no es número (`"abc"`, `""`) lanza **`NumberFormatException`**.
-- En el proyecto lo hace la librería `ValidadorAlumno`:
+---
+
+## 2. La base de datos real
+
+### 2.1 Diagrama
+
+```
+CAT_SEXO (sin usar todavía)       CAT_CARRERAS                    CAT_MATERIAS
+┌──────────────────────┐          ┌───────────────────────┐       ┌──────────────────────┐
+│ ID_SEXO  CHAR(1) PK  │          │ ID_CARRERA NUMBER PK  │◄─┐    │ ID_MATERIA NUMBER PK │◄──┐
+│ DESCRIPCION  UQ      │          │ NOMBRE_CARRERA  UQ    │  │    │ NOMBRE  UQ           │   │
+└──────────────────────┘          │ ESTATUS 'S'/'N'       │  │    │ ESTATUS 'S'/'N'      │   │
+                                  │ FECHA_CREACION        │  │    └──────────────────────┘   │
+                                  └───────────────────────┘  │                               │
+                                                             │ FK_ESTUDIANTES_CARRERA        │ FK_EM_MATERIAS
+  ESTUDIANTES                                                │                               │
+  ┌──────────────────────────────────────────────┐           │    ESTUDIANTE_MATERIA (N:M)   │
+  │ NO_CONTROL  NUMBER IDENTITY  PK_ESTUDIANTES  │───────────┼──► ┌────────────────────────┐ │
+  │ NOMBRE           NOT NULL                    │           │    │ NO_CONTROL  PK, FK     │ │
+  │ CORREO   UQ_ESTUDIANTES_CORREO + CK (regex)  │           │    │ ID_MATERIA  PK, FK ────┼─┘
+  │ ID_CARRERA       FK ─────────────────────────┼───────────┘    └────────────────────────┘
+  │ PROMEDIO NUMBER(4,2)  CK 0..10               │                 FK_EM_ESTUDIANTES
+  │ FECHA_NACIMIENTO DATE                        │
+  └──────────────────────────────────────────────┘
+          │ 1:1  FK_DOMICILIO_ESTUDIANTES
+          ▼
+  DOMICILIO
+  ┌──────────────────────────┐
+  │ NO_CONTROL  PK, FK       │
+  │ CALLE  NOT NULL          │
+  └──────────────────────────┘
+```
+
+### 2.2 Lo que tienes que saber del esquema
+
+| Detalle | Consecuencia en Java |
+|---|---|
+| `NO_CONTROL NUMBER GENERATED ALWAYS AS IDENTITY` | **Oracle lo genera.** No se manda en el INSERT, y en el UPDATE no se puede cambiar (solo va en el `WHERE`). Si intentas: ORA-32795 al insertar, ORA-32796 al actualizar. Por eso el alta hace `new Alumno(null, ...)`. |
+| `NO_CONTROL` es `NUMBER`, pero en Java es `String` | El proyecto usa `ps.setString(1, noControl)` y funciona porque Oracle convierte `'1'` → `1`. También es válido `ps.setInt(1, Integer.parseInt(noControl))`. Si el texto no es número: ORA-01722. |
+| `DOMICILIO` es una tabla aparte (1 a 1) | Alta, edición y baja tocan **3 tablas** → hace falta una transacción (o un SP). |
+| `ESTUDIANTE_MATERIA` tiene PK compuesta `(NO_CONTROL, ID_MATERIA)` | Un alumno no puede tener la misma materia dos veces (ORA-00001). |
+| `CK_ESTUDIANTES_PROMEDIO CHECK (0..10)` | Aunque la vista no valide, Oracle rechaza con ORA-02290. |
+| `CK_ESTUDIANTES_CORREO` (regex) + `UQ_ESTUDIANTES_CORREO` | Correo mal formado → ORA-02290; correo repetido → ORA-00001. |
+| `ESTATUS 'S'/'N'` en catálogos | Las consultas de catálogos filtran `WHERE ESTATUS = 'S'`. "Administracion" y "Matematicas Discretas" están en `'N'` y **no** aparecen en los combos. |
+| `ESTUDIANTES` no tiene `ESTATUS` | Por eso la baja es física (`DELETE`). Una baja lógica requiere `ALTER TABLE` (receta 9.4). |
+| `CAT_SEXO` existe pero no se usa | Candidato fuerte a pregunta de examen (receta 9.2). Ojo: su id es `CHAR(1)`, no número. |
+
+### 2.3 Scripts y para qué sirve cada uno
+
+| Script | Uso |
+|---|---|
+| `B0 - Esquema General` | Crea el usuario y **todas** las tablas desde cero. Borra todo. |
+| `C2 - Restaurar Datos` | Borra los datos (hijas → padre), reinicia la IDENTITY en 1 y vuelve a meter a Maria y a Carlos. **Úsalo cada vez que tus pruebas ensucien la BD.** |
+| `C4 - INSERT SP` | `GRANT CREATE PROCEDURE` + crea `SP_INSERTAR_ALUMNO`. |
+| `B1-A Escenario` | SELECT de prueba para comparar con lo que muestra la app. |
+
+```sql
+-- Orden de borrado: SIEMPRE de las hijas a la padre (si no: ORA-02292)
+DELETE FROM ESTUDIANTE_MATERIA;
+DELETE FROM DOMICILIO;
+DELETE FROM ESTUDIANTES;
+
+-- Reiniciar el contador de la IDENTITY
+ALTER TABLE ESTUDIANTES MODIFY (NO_CONTROL GENERATED ALWAYS AS IDENTITY (RESTART START WITH 1));
+```
+
+`GENERATED ALWAYS` vs `GENERATED BY DEFAULT` (práctica C1):
+- `ALWAYS`: Oracle **siempre** pone el valor; si tú lo mandas, da error.
+- `BY DEFAULT`: Oracle lo pone **solo** si no lo mandas.
+
+---
+
+## 3. Arquitectura MVC y flujo de excepciones
+
+### 3.1 MVC (práctica A3)
+
+```
+Ventana (View) ──1 evento──► Controller ──2 pide datos──► DAO ──3 SELECT──► Oracle
+      ◄──6 resultado──             ◄──5 datos──              ◄──4 filas──
+                       └──────── Model: los datos que viajan entre capas ────────┘
+```
+
+| Capa | Paquete | Responsabilidad | Prohibido |
+|---|---|---|---|
+| View | `views` | Leer campos, validar, armar el objeto, mostrar mensajes | Escribir SQL |
+| Controller | `controller` | Recibir el evento, coordinar, llamar al DAO | Tocar componentes Swing |
+| DAO | `database` | SQL, `PreparedStatement`, convertir `ResultSet` → objetos | `JOptionPane` |
+| Model | `model` | Atributos + constructor + getters | Lógica |
+
+### 3.2 Flujo de excepciones (práctica A4)
+
+```
+Ventana ──pide──► Controller ──pide──► DAO ──SELECT──► Oracle
+   ▲  catch          throws               │ ◄── SQLException
+   │                                      ▼
+   └── AppException ◄── AppException ◄── throw new AppException(MensajesError.traducir(e), e)
+```
+
+| Quién | Qué hace | Código |
+|---|---|---|
+| **Oracle** | Falla | lanza `SQLException` (con `getErrorCode()` = número ORA) |
+| **DAO** | "Lo traduzco y lo paso" | `catch (SQLException e) { throw new AppException(MensajesError.traducir(e), e); }` |
+| **Controller** | "Yo no, se lo paso" | `public ... metodo(...) throws AppException` |
+| **Ventana** | "Yo me hago cargo" | `catch (AppException e)` → pantalla: `e.getMessage()`; log: `log.error("...", e)` |
 
 ```java
-public static double promedioValido(String promedio) {
-    double prom;
-    try {
-        prom = Double.parseDouble(promedio.trim());
-    } catch (NumberFormatException e) {
-        return -1;              // no es número
-    }
-    if (prom > 10.0 || prom < 0.0) return -2;   // fuera de rango
-    return prom;
+public class AppException extends Exception {          // Exception = checked → el compilador obliga a catch/throws
+    public AppException(String mensaje, Throwable causa) { super(mensaje, causa); }
+    public AppException(String mensaje) { super(mensaje); }
 }
 ```
+- `mensaje` = lo que ve el usuario. `causa` = la `SQLException` original (para el log y la depuración).
+- Prueba recomendada (A4): cambia la contraseña en `Conexion` → debe salir "El usuario o la contraseña son incorrectos."
 
-Al revés (número → String) se usa `String.valueOf(numero)`, como en
-`jTxt_Promedio.setText(String.valueOf(alumno.getProemdio()))`.
+### 3.3 MensajesError con los nombres reales de los constraints
+
+```java
+public static String traducir(Exception e) {
+    if (e instanceof SQLException) {
+        SQLException sqlEx = (SQLException) e;
+        String detalle = sqlEx.getMessage();
+        switch (sqlEx.getErrorCode()) {
+            case 1017:  return "El usuario o la contraseña son incorrectos.";
+            case 28000: return "La cuenta de usuario se encuentra bloqueada.";
+            case 1:                                                        // ORA-00001 UNIQUE / PK
+                if (detalle.contains("PK_ESTUDIANTES"))        return "El número de control ya se encuentra registrado.";
+                if (detalle.contains("UQ_ESTUDIANTES_CORREO")) return "El correo electrónico ya se encuentra registrado.";
+                if (detalle.contains("PK_ESTUDIANTE_MATERIA")) return "La materia ya está asignada al alumno.";   // nuevo
+                return "Ya existe un registro con los datos ingresados.";
+            case 2290:                                                     // ORA-02290 CHECK
+                if (detalle.contains("CK_ESTUDIANTES_PROMEDIO")) return "El promedio debe estar entre 0 y 10.";  // nuevo
+                if (detalle.contains("CK_ESTUDIANTES_CORREO"))   return "El formato del correo no es válido.";   // nuevo
+                return "Uno de los datos ingresados no cumple con los valores permitidos.";
+            case 1400:  return "Falta un dato obligatorio.";               // ORA-01400 NOT NULL
+            case 2291:  return "La carrera o materia seleccionada no existe.";                 // nuevo: FK, padre no existe
+            case 2292:  return "No se puede eliminar: tiene registros relacionados.";          // nuevo: FK, tiene hijos
+            case 12899: return "Uno de los datos excede la longitud permitida.";               // nuevo: VARCHAR2(80)
+        }
+    }
+    return "Ocurrió un error inesperado. Intente de nuevo.";
+}
+```
+Agregar un `case` aquí es uno de los cambios más fáciles que te pueden pedir.
 
 ---
 
-### 2.2 Logback (bitácora / logs)
+## 4. La guía de comandos, explicada
 
-**¿Para qué?** Para registrar lo que pasa en la app (inicios, altas, errores) en consola y
-en un archivo, en lugar de usar `System.out.println`.
-
-**Paso 1 – dependencia en `pom.xml`:**
-```xml
-<dependency>
-    <groupId>ch.qos.logback</groupId>
-    <artifactId>logback-classic</artifactId>
-    <version>1.5.20</version>
-</dependency>
+### 4.1 Conversiones
+```java
+int    n = Integer.parseInt(texto);     // "12"  → 12
+double d = Double.parseDouble(texto);   // "9.5" → 9.5
+long   l = Long.parseLong(texto);
+String s = String.valueOf(numero);      // al revés: número → texto (para setText)
 ```
+`getText()` **siempre** regresa un String. Si no es número → `NumberFormatException` (atrápala o valida antes).
 
-**Paso 2 – en cada clase que quiera loguear:**
+### 4.2 Logback
 ```java
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-public class VentanaAlta extends javax.swing.JFrame {
-    private static final Logger log = LoggerFactory.getLogger(VentanaAlta.class);
+private static final Logger log = LoggerFactory.getLogger(MiClase.class);
 ```
-- `slf4j` es la *interfaz* (lo que importas); `logback` es la *implementación*.
-- `static final` → un solo logger por clase, no cambia.
-- `VentanaAlta.class` → en el log aparece de qué clase vino el mensaje.
+| Nivel | Uso | ¿Sale con `root level="INFO"`? |
+|---|---|---|
+| `debug` | detalle para programador | ❌ |
+| `info` | evento normal ("Alumno guardado: 5") | ✅ |
+| `warn` | algo rechazado pero esperado ("Alta rechazada: correo duplicado") | ✅ |
+| `error` | fallo real (con la excepción) | ✅ |
 
-**Niveles (de menor a mayor gravedad):**
-
-| Método | Cuándo usarlo | Ejemplo |
-|--------|---------------|---------|
-| `log.debug()` | Detalles para el programador | valores de variables |
-| `log.info()` | Eventos normales | "Iniciando aplicación", "Alumno guardado" |
-| `log.warn()` | Algo raro pero no grave | "Alta rechazada: correo duplicado" |
-| `log.error()` | Fallo real | "Error al cargar catálogos" |
-
-En `logback.xml` está `<root level="INFO">`: se imprimen INFO, WARN y ERROR; **DEBUG no**.
-
-**Marcadores `{}`:** cada `{}` se reemplaza por el siguiente argumento, en orden.
 ```java
-log.info("Un valor: {}", noControl);
+log.info("Alumno guardado, número de control: {}", noControl);   // cada {} = un argumento, en orden
 log.info("Dos valores: {} y {}", noControl, carrera);
-log.error("Error inesperado con el promedio de {}", noControl, e);
+log.error("Error al guardar a {}", nombre, e);                   // la excepción AL FINAL → imprime el stack trace
 ```
-- Si el **último** argumento es una excepción (`e`), logback imprime el *stack trace* completo.
-- Si pones `{}` pero no pasas el argumento, se imprime literal `{}` (le pasa al proyecto, ver sección 6).
+`logback.xml` (en `src/main/resources`): `CONSOLA` (consola) + `ARCHIVO` (`logs/crud-alumnos.log`).
 
-**`logback.xml`** (en `src/main/resources`):
-- `appender CONSOLA` → imprime en la consola.
-- `appender ARCHIVO` → escribe en `logs/crud-alumnos.log`.
-- `pattern` → formato: fecha, hilo `[%thread]`, nivel `%-5level`, clase `%logger{20}`, mensaje `%msg`.
+### 4.3 try-with-resources
+Lo declarado en `try ( ... )` se cierra solo, **en orden inverso**, haya error o no. Sirve para todo lo que sea `AutoCloseable` (`Connection`, `PreparedStatement`, `CallableStatement`, `ResultSet`).
 
----
-
-### 2.3 try-with-resources
-
-```java
-try (Connection con = Conexion.obtenerConexion();
-     PreparedStatement ps = con.prepareStatement(sql)) {
-    // usar con y ps
-} catch (SQLException e) {
-    // manejar error
-}
-```
-
-- Lo que declares dentro de `try ( ... )` se **cierra automáticamente** al terminar el bloque,
-  haya o no error. Funciona con cualquier clase que implemente `AutoCloseable`
-  (`Connection`, `PreparedStatement`, `ResultSet`, archivos...).
-- Se cierran en **orden inverso** a como se abrieron (primero `ps`, luego `con`).
-- Ventaja: no se quedan conexiones abiertas en Oracle (antes había que poner
-  `finally { con.close(); }` a mano).
-
----
-
-### 2.4 SQL DML básico
-
+### 4.4 SQL DML
 ```sql
-INSERT INTO ESTUDIANTES (NO_CONTROL, NOMBRE, CORREO) VALUES ('2101', 'Ana', 'ana@mail.com');   -- C
-SELECT NO_CONTROL, NOMBRE FROM ESTUDIANTES WHERE ID_CARRERA = 3;                                -- R
-UPDATE ESTUDIANTES SET NOMBRE = 'Ana María', CORREO = 'am@mail.com' WHERE NO_CONTROL = '2101';  -- U
-DELETE FROM ESTUDIANTES WHERE NO_CONTROL = '2101';                                              -- D
+INSERT INTO t (c1, c2) VALUES (v1, v2);
+UPDATE t SET c1 = v1, c2 = v2 WHERE pk = v;      -- ¡siempre WHERE!
+DELETE FROM t WHERE pk = v;                      -- ¡siempre WHERE!
+SELECT c1, c2 FROM t WHERE c = v;
 ```
+En Java los valores van como `?` (evita inyección SQL y problemas con comillas).
 
-**Regla de oro:** `UPDATE` y `DELETE` **siempre con `WHERE`**; sin él afectan a *toda* la tabla.
-
-En Java los valores se cambian por `?`:
-```java
-String sql = "UPDATE ESTUDIANTES SET NOMBRE = ?, CORREO = ? WHERE NO_CONTROL = ?";
-//                                            1           2                   3
-```
-¿Por qué `?` y no concatenar? Porque concatenar (`"... WHERE NO_CONTROL = '" + txt + "'"`)
-permite **inyección SQL** y falla con comillas. `PreparedStatement` escapa los valores.
-
----
-
-### 2.5 executeQuery vs executeUpdate
-
+### 4.5 executeQuery / executeUpdate / execute
 | Método | Para | Regresa |
-|--------|------|---------|
-| `executeQuery()` | `SELECT` | `ResultSet` (las filas) |
-| `executeUpdate()` | `INSERT`, `UPDATE`, `DELETE` | `int` = filas afectadas |
-| `execute()` | procedimientos almacenados (`CallableStatement`) | `boolean` |
+|---|---|---|
+| `executeQuery()` | SELECT | `ResultSet` |
+| `executeUpdate()` | INSERT / UPDATE / DELETE (y DDL) | `int` filas afectadas (0 = no encontró) |
+| `execute()` | `CallableStatement` (SP) | `boolean` |
 
-```java
-int filas = ps.executeUpdate();
-if (filas == 0) { /* no existía ese NO_CONTROL */ }
-```
-Ese `int` es como sabes si el UPDATE/DELETE realmente encontró el registro.
+### 4.6 Plantilla SELECT
+- **Sin `?`** → el `ResultSet` va en el mismo try.
+- **Con `?`** → el `ResultSet` va en un **try anidado**, porque primero se hace `setXxx` y después `executeQuery`.
+- `while (rs.next())` para varias filas; `if (rs.next())` para una (búsqueda por PK).
 
----
+### 4.7 Plantilla INSERT/UPDATE/DELETE
+Igual que el SELECT con `?`, pero sin `ResultSet`: `int filas = ps.executeUpdate();`
 
-### 2.6 Plantilla SELECT
+### 4.8 setXxx / getXxx
+| Oracle | set | get |
+|---|---|---|
+| VARCHAR2 / CHAR | `setString` | `getString` |
+| NUMBER entero | `setInt` | `getInt` |
+| NUMBER(4,2) | `setDouble` | `getDouble` |
+| DATE | `setDate(n, new java.sql.Date(fecha.getTime()))` | `getDate` (es `java.sql.Date`, que hereda de `java.util.Date`) |
 
-**A) Sin `?`** — el `ResultSet` puede ir en el mismo `try` porque no hay que asignar nada antes de ejecutar:
-```java
-// CatalogoDAO.obtenerCarreras()
-String sql = "SELECT ID_CARRERA, NOMBRE_CARRERA FROM CAT_CARRERAS "
-           + "WHERE ESTATUS = 'S' ORDER BY NOMBRE_CARRERA";
+Los `?` se numeran **desde 1**, en el orden en que aparecen en el texto del SQL (el del `WHERE` suele ser el último).
+`rs.getXxx(1)` también acepta el número de columna.
 
-try (Connection con = Conexion.obtenerConexion();
-     PreparedStatement ps = con.prepareStatement(sql);
-     ResultSet rs = ps.executeQuery()) {
-
-    while (rs.next()) {                                   // avanza fila por fila
-        carreras.add(new ItemCatalogo(rs.getInt("ID_CARRERA"),
-                                      rs.getString("NOMBRE_CARRERA")));
-    }
-} catch (SQLException e) {
-    throw new AppException(MensajesError.traducir(e), e);
-}
-```
-
-**B) Con `?`** — el `ResultSet` va en un **try anidado** porque *primero* hay que hacer
-`ps.setXxx(...)` y *después* `executeQuery()`:
-```java
-// AlumnoDAO.consultarPorCarrera(int idCarrera)
-String sql = "SELECT NO_CONTROL, NOMBRE, CORREO, NOMBRE_CARRERA "
-           + "FROM ESTUDIANTES JOIN CAT_CARRERAS USING (ID_CARRERA) "
-           + "WHERE ID_CARRERA = ? ORDER BY NO_CONTROL";
-
-try (Connection con = Conexion.obtenerConexion();
-     PreparedStatement ps = con.prepareStatement(sql)) {
-
-    ps.setInt(1, idCarrera);                 // 1) asignar parámetros
-
-    try (ResultSet rs = ps.executeQuery()) { // 2) ejecutar
-        while (rs.next()) {                  // 3) recorrer
-            lista.add(new AlumnoResumen(rs.getString("NO_CONTROL"),
-                                        rs.getString("NOMBRE"),
-                                        rs.getString("CORREO"),
-                                        rs.getString("NOMBRE_CARRERA")));
-        }
-    }
-} catch (SQLException e) {
-    throw new AppException(MensajesError.traducir(e), e);
-}
-```
-
-- `rs.next()` mueve el cursor a la siguiente fila y regresa `false` cuando ya no hay.
-- **`while`** si esperas varias filas; **`if (rs.next())`** si esperas una sola (buscar por PK).
-- El nombre en `rs.getXxx("COL")` es el de la columna del `SELECT` (o su alias).
-
----
-
-### 2.7 Plantilla INSERT / UPDATE / DELETE
-
-```java
-String sql = "UPDATE ESTUDIANTES SET NOMBRE = ?, PROMEDIO = ? WHERE NO_CONTROL = ?";
-
-try (Connection con = Conexion.obtenerConexion();
-     PreparedStatement ps = con.prepareStatement(sql)) {
-
-    ps.setString(1, alumno.getNombre());
-    ps.setDouble(2, alumno.getProemdio());
-    ps.setString(3, alumno.getNoControl());
-
-    int filas = ps.executeUpdate();
-    return filas > 0;
-
-} catch (SQLException e) {
-    throw new AppException(MensajesError.traducir(e), e);
-}
-```
-
-Aquí no hay `ResultSet`: no se leen filas, solo se cuenta cuántas cambiaron.
-
----
-
-### 2.8 setXxx y getXxx
-
-| Oracle | `ps.setXxx(n, valor)` | `rs.getXxx("COL")` | Java |
-|--------|----------------------|--------------------|------|
-| VARCHAR2 | `setString` | `getString` | `String` |
-| NUMBER entero | `setInt` | `getInt` | `int` |
-| NUMBER decimal | `setDouble` | `getDouble` | `double` |
-| DATE | `setDate(n, new java.sql.Date(fecha.getTime()))` | `getDate` | `java.util.Date` |
-
-- Los `?` se numeran **desde 1** (no desde 0), en el orden en que aparecen en el texto del SQL.
-- **Fechas:** el `JDateChooser` da un `java.util.Date`, pero JDBC pide `java.sql.Date`.
-  `getTime()` da los milisegundos y con eso se construye el `java.sql.Date`.
-  Al leer, `rs.getDate()` regresa `java.sql.Date`, que *hereda* de `java.util.Date`, así que se
-  puede asignar directo.
-
----
-
-### 2.9 Transacción manual (commit / rollback)
-
-**Problema:** dar de alta / editar / borrar un alumno toca **dos tablas**
-(`ESTUDIANTES` y `ESTUDIANTE_MATERIA`). Si la primera sentencia funciona y la segunda falla,
-quedan datos a medias.
-
-**Solución:** agrupar las sentencias en una transacción → **o se guardan todas o ninguna**.
-
+### 4.9 Transacción manual
 ```java
 try (Connection con = Conexion.obtenerConexion()) {
-
-    con.setAutoCommit(false);                 // 1) desactivar el guardado automático
-
+    con.setAutoCommit(false);
     try (PreparedStatement ps1 = con.prepareStatement(sql1);
          PreparedStatement ps2 = con.prepareStatement(sql2)) {
-
         ps1.executeUpdate();
         ps2.executeUpdate();
-
-        con.commit();                         // 2) todo bien → se guarda todo
-
+        con.commit();                 // todo bien → se guarda todo
     } catch (SQLException e) {
-        con.rollback();                       // 3) algo falló → se deshace todo
-        throw e;                              //    y se relanza al catch de afuera
+        con.rollback();               // algo falló → se deshace todo
+        throw e;                      // se relanza al catch de afuera
     }
-
 } catch (SQLException e) {
     throw new AppException(MensajesError.traducir(e), e);
 }
 ```
-
-- Por defecto JDBC está en **autoCommit = true**: cada `executeUpdate()` se guarda solo.
-- Todas las sentencias deben usar **la misma `Connection`** (`con`); por eso los
-  `PreparedStatement` se crean con `con.prepareStatement(...)` dentro del try interno.
-- ¿Por qué dos `try`? El interno necesita a `con` vivo para hacer `rollback()`; el externo
-  traduce el error a `AppException`.
+- Sin `setAutoCommit(false)`, cada `executeUpdate` se guarda solo y el `rollback` no deshace nada.
+- Todas las sentencias deben usar la **misma** `con`.
+- Si olvidas el `commit()`, al cerrar la conexión **no se garantiza que se guarde** (no lo dejes al azar).
 
 ---
 
-### 2.10 Extra que usa el proyecto: CallableStatement (procedimiento almacenado)
+## 5. Modelo
 
-El alta no hace `INSERT` directo, llama a un procedimiento de Oracle:
+### 5.1 toString (práctica A5)
+```java
+Fruta fruta = new Fruta(1, "Manzana");
+System.out.println(fruta.toString());   // sin toString propio: pruebas.Fruta@1b6d3586  (clase@hash)
+System.out.println(fruta);              // lo mismo: println llama a toString() automáticamente
+```
+Con `@Override public String toString() { return nombre; }` las dos líneas imprimen `Manzana`.
+**`JComboBox` y `JList` también llaman a `toString()`** para mostrar cada elemento. Por eso se puede meter un `ItemCatalogo` completo al combo y se ve solo el nombre.
+
+### 5.2 ItemCatalogo (práctica A6)
+```java
+public class ItemCatalogo {
+    private final int id;
+    private String nombre;
+    public ItemCatalogo(int id, String nombre) { this.id = id; this.nombre = nombre; }
+    public int getId() { return id; }
+    public String getNombre() { return nombre; }
+    @Override public String toString() { return nombre; }
+}
+```
+- El usuario ve el **nombre**; a la BD se manda el **id**.
+- En NetBeans Design: combo/lista → Properties → Code → **Type Parameters: `<ItemCatalogo>`**. Si no lo pones, `jCbCarrera.getItemAt(i).getId()` no compila.
+- El controller agrega `new ItemCatalogo(0, "Seleccione una carrera")` en la posición 0. La validación es `getSelectedIndex() <= 0`.
+
+```java
+ItemCatalogo carrera = (ItemCatalogo) jCbCarrera.getSelectedItem();          // combo: un elemento
+List<ItemCatalogo> materias = jListMaterias.getSelectedValuesList();          // lista: varios elementos
+jCbCarrera.setModel(new DefaultComboBoxModel<>(lista.toArray(new ItemCatalogo[0])));
+jListMaterias.setListData(lista.toArray(new ItemCatalogo[0]));
+```
+
+Seleccionar en el combo la carrera de un alumno (para Edición): se compara **por id**, porque son objetos distintos:
+```java
+for (int i = 0; i < jCbCarrera.getItemCount(); i++) {
+    if (jCbCarrera.getItemAt(i).getId() == alumno.getCarrera().getId()) {
+        jCbCarrera.setSelectedIndex(i);
+        break;
+    }
+}
+```
+
+### 5.3 Alumno, Domicilio, AlumnoResumen
+```java
+new Alumno(noControl, nombre, correo, carrera, promedio, fechaNacimiento, materias, domicilio)
+//          String    String  String  ItemCat.  double   Date             List<ItemCat> Domicilio
+```
+- `Alumno`: el objeto completo (alta, edición). Tiene `Domicilio` y `List<ItemCatalogo>` → **composición**.
+- `AlumnoResumen`: solo lo que muestra la tabla de consulta (4 Strings `final`).
+- `Domicilio`: un solo atributo `calle` (`final`). Corresponde a la tabla `DOMICILIO`.
+- **No hay setters:** los objetos se crean completos con el constructor y después solo se leen. Para "editar" se crea un objeto nuevo. Ventajas: no quedan objetos a medias, nadie los cambia por accidente y son seguros entre hilos.
+- Ojo: el getter se llama `getProemdio()` (error de dedo del proyecto). Los scripts de la carpeta CRUD usan `getPromedio()`. **Usa el nombre que tenga tu proyecto del examen.**
+
+**Cuando agregas un atributo al constructor, deja de compilar todo lo que hace `new Alumno(...)`.** Eso es justo lo que pide la práctica A8 ("actualizar las ventanas con error"). Busca con Ctrl+F `new Alumno(`.
+
+---
+
+## 6. CREATE — alta
+
+### 6.1 Forma A: transacción manual (práctica C3)
+
+```java
+public int insertar(Alumno alumno) throws AppException {
+    String sqlEstudiante = "INSERT INTO ESTUDIANTES (NOMBRE, CORREO, ID_CARRERA, PROMEDIO, FECHA_NACIMIENTO) "
+                         + "VALUES (?, ?, ?, ?, ?)";
+    String sqlDomicilio  = "INSERT INTO DOMICILIO (NO_CONTROL, CALLE) VALUES (?, ?)";
+    String sqlMateria    = "INSERT INTO ESTUDIANTE_MATERIA (NO_CONTROL, ID_MATERIA) VALUES (?, ?)";
+
+    try (Connection con = Conexion.obtenerConexion()) {
+        con.setAutoCommit(false);
+        try (PreparedStatement psEst = con.prepareStatement(sqlEstudiante, new String[]{"NO_CONTROL"});
+             PreparedStatement psDom = con.prepareStatement(sqlDomicilio);
+             PreparedStatement psMat = con.prepareStatement(sqlMateria)) {
+
+            psEst.setString(1, alumno.getNombre());
+            psEst.setString(2, alumno.getCorreo());
+            psEst.setInt(3, alumno.getCarrera().getId());
+            psEst.setDouble(4, alumno.getPromedio());
+            psEst.setDate(5, new java.sql.Date(alumno.getFechaNacimiento().getTime()));
+            psEst.executeUpdate();
+
+            int noControl;
+            try (ResultSet rs = psEst.getGeneratedKeys()) {   // el NO_CONTROL que generó Oracle
+                rs.next();
+                noControl = rs.getInt(1);
+            }
+
+            psDom.setInt(1, noControl);
+            psDom.setString(2, alumno.getDomicilio().getCalle());
+            psDom.executeUpdate();
+
+            for (ItemCatalogo materia : alumno.getMaterias()) {   // un INSERT por materia, reutilizando psMat
+                psMat.setInt(1, noControl);
+                psMat.setInt(2, materia.getId());
+                psMat.executeUpdate();
+            }
+
+            con.commit();
+            return noControl;
+        } catch (SQLException e) {
+            con.rollback();
+            throw e;
+        }
+    } catch (SQLException e) {
+        throw new AppException(MensajesError.traducir(e), e);
+    }
+}
+```
+**Clave:** `prepareStatement(sql, new String[]{"NO_CONTROL"})` + `getGeneratedKeys()` = obtener la IDENTITY recién creada para usarla en las tablas hijas.
+
+### 6.2 Forma B: procedimiento almacenado (práctica C4) ← la que usa el proyecto
+
+```sql
+CREATE OR REPLACE PROCEDURE SP_INSERTAR_ALUMNO (
+    P_NOMBRE IN VARCHAR2, P_CORREO IN VARCHAR2, P_ID_CARRERA IN NUMBER,
+    P_PROMEDIO IN NUMBER, P_FECHA_NACIMIENTO IN DATE, P_CALLE IN VARCHAR2,
+    P_MATERIAS IN VARCHAR2,          -- '1,2,3'
+    P_NO_CONTROL OUT NUMBER
+) AS
+BEGIN
+    INSERT INTO ESTUDIANTES (NOMBRE, CORREO, ID_CARRERA, PROMEDIO, FECHA_NACIMIENTO)
+    VALUES (P_NOMBRE, P_CORREO, P_ID_CARRERA, P_PROMEDIO, P_FECHA_NACIMIENTO)
+    RETURNING NO_CONTROL INTO P_NO_CONTROL;                  -- equivalente a getGeneratedKeys
+
+    INSERT INTO DOMICILIO (NO_CONTROL, CALLE) VALUES (P_NO_CONTROL, P_CALLE);
+
+    INSERT INTO ESTUDIANTE_MATERIA (NO_CONTROL, ID_MATERIA)   -- parte '1,2,3' en filas
+    SELECT P_NO_CONTROL, TO_NUMBER(REGEXP_SUBSTR(P_MATERIAS, '[^,]+', 1, LEVEL))
+      FROM DUAL
+    CONNECT BY REGEXP_SUBSTR(P_MATERIAS, '[^,]+', 1, LEVEL) IS NOT NULL;
+
+    COMMIT;
+EXCEPTION
+    WHEN OTHERS THEN ROLLBACK; RAISE;                        -- RAISE: relanza el error a Java
+END SP_INSERTAR_ALUMNO;
+/
+```
+Requiere `GRANT CREATE PROCEDURE TO TP_U3_AD;` (como SYS). Sin él: ORA-01031.
 
 ```java
 String sql = "{call SP_INSERTAR_ALUMNO(?, ?, ?, ?, ?, ?, ?, ?)}";
 
+StringBuilder materias = new StringBuilder();             // [1, 2, 3] → "1,2,3"
+for (ItemCatalogo m : alumno.getMaterias()) {
+    if (materias.length() > 0) materias.append(",");
+    materias.append(m.getId());
+}
+
 try (Connection con = Conexion.obtenerConexion();
-     CallableStatement cs = con.prepareCall(sql)) {      // prepareCall, no prepareStatement
-
-    cs.setString(1, alumno.getNombre());                 // parámetros IN
-    ...
-    cs.setString(7, "1,4,7");                            // ids de materias separados por coma
-    cs.registerOutParameter(8, Types.INTEGER);           // parámetro OUT
-
+     CallableStatement cs = con.prepareCall(sql)) {        // prepareCall
+    cs.setString(1, alumno.getNombre());
+    cs.setString(2, alumno.getCorreo());
+    cs.setInt(3, alumno.getCarrera().getId());
+    cs.setDouble(4, alumno.getProemdio());
+    cs.setDate(5, new java.sql.Date(alumno.getFechaNacimiento().getTime()));
+    cs.setString(6, alumno.getDomicilio().getCalle());
+    cs.setString(7, materias.toString());
+    cs.registerOutParameter(8, Types.INTEGER);             // OUT: hay que registrarlo antes de execute
     cs.execute();
-    return cs.getInt(8);                                 // leer lo que regresó el SP
+    return cs.getInt(8);                                   // leer el OUT
+} catch (SQLException e) {
+    throw new AppException(MensajesError.traducir(e), e);
 }
 ```
 
-- **IN**: valores que mandas. **OUT**: valor que el procedimiento regresa (aquí el número de
-  control generado).
-- La ventaja: el procedimiento hace el INSERT en `ESTUDIANTES` y en `ESTUDIANTE_MATERIA`
-  dentro de la BD, como una sola unidad.
+| | Transacción en Java (C3) | Procedimiento (C4) |
+|---|---|---|
+| Dónde vive la lógica | En el DAO | En Oracle |
+| Obtener el id generado | `getGeneratedKeys()` | `RETURNING ... INTO` + parámetro OUT |
+| commit/rollback | `con.commit()` / `con.rollback()` | `COMMIT` / `ROLLBACK` dentro del SP |
+| Materias | ciclo `for` con un INSERT por materia | un String `'1,2,3'` que el SP separa |
+| Si agregas un campo | cambias el SQL del DAO | cambias el SP **y** el número de `?` en Java |
 
-Ejemplo de cómo podría verse el procedimiento (orientativo):
-```sql
-CREATE OR REPLACE PROCEDURE SP_INSERTAR_ALUMNO (
-    p_nombre IN VARCHAR2, p_correo IN VARCHAR2, p_id_carrera IN NUMBER,
-    p_promedio IN NUMBER, p_fecha IN DATE, p_calle IN VARCHAR2,
-    p_materias IN VARCHAR2, p_no_control OUT NUMBER
-) AS
-BEGIN
-    p_no_control := SEQ_NO_CONTROL.NEXTVAL;
-    INSERT INTO ESTUDIANTES (NO_CONTROL, NOMBRE, CORREO, ID_CARRERA, PROMEDIO, FECHA_NACIMIENTO, CALLE)
-    VALUES (p_no_control, p_nombre, p_correo, p_id_carrera, p_promedio, p_fecha, p_calle);
-
-    INSERT INTO ESTUDIANTE_MATERIA (NO_CONTROL, ID_MATERIA)
-    SELECT p_no_control, TO_NUMBER(REGEXP_SUBSTR(p_materias, '[^,]+', 1, LEVEL))
-      FROM DUAL CONNECT BY REGEXP_SUBSTR(p_materias, '[^,]+', 1, LEVEL) IS NOT NULL;
-
-    COMMIT;
-EXCEPTION
-    WHEN OTHERS THEN ROLLBACK; RAISE;
-END;
-```
-
----
-
-### 2.11 Extra: AppException y MensajesError
+### 6.3 Vista (VentanaAlta) — patrón
+**Leer → Validar → Armar objeto → `try { controller } catch (AppException e) { mensaje + log }` → limpiar.**
 
 ```java
-public class AppException extends Exception {          // checked → obliga a usar throws/try
-    public AppException(String mensaje, Throwable causa) { super(mensaje, causa); }
+try {
+    int noControl = controllerAlta.agregarAlumno(nuevoAlumno);
+    log.info("Alumno guardado, número de control: {}", noControl);
+    JOptionPane.showMessageDialog(this, "Alumno guardado. No. de control: " + noControl,
+            "Éxito", JOptionPane.INFORMATION_MESSAGE);
+    limpiar();
+} catch (AppException e) {
+    log.warn("Alta rechazada: {}", e.getMessage());
+    JOptionPane.showMessageDialog(this, e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
 }
 ```
-Cada DAO hace `throw new AppException(MensajesError.traducir(e), e);`
-- 1er argumento: mensaje amigable (lo que se muestra al usuario con `e.getMessage()`).
-- 2do argumento: la `SQLException` original (la *causa*), para el log.
-
-`MensajesError.traducir` revisa `sqlEx.getErrorCode()`:
-
-| Código | Error Oracle | Mensaje |
-|--------|--------------|---------|
-| 1017 | ORA-01017 usuario/contraseña inválidos | "El usuario o la contraseña son incorrectos." |
-| 28000 | ORA-28000 cuenta bloqueada | "La cuenta ... bloqueada" |
-| 1 | ORA-00001 llave única duplicada | revisa si es `PK_ESTUDIANTES` o `UQ_ESTUDIANTES_CORREO` |
-| 2290 | ORA-02290 CHECK violado | "no cumple con los valores permitidos" |
-| 1400 | ORA-01400 NOT NULL | "Falta un dato obligatorio." |
-
-Si mañana quieres traducir otro error, p. ej. **ORA-02292** (intentas borrar un registro que
-tiene hijos), agregas `case 2292: return "No se puede eliminar: tiene registros relacionados.";`
 
 ---
 
-## 3. El CRUD del proyecto
+## 7. READ — consultas
 
-### Estado actual
-
-| Operación | Ventana | ¿Usa la BD? | Dónde |
-|-----------|---------|-------------|-------|
-| **C**reate (Alta) | `VentanaAlta` | ✅ Sí (procedimiento) | `AlumnoDAO.agregarAlumno` |
-| **R**ead (Consulta por carrera) | `VentanaConsulta` | ✅ Sí | `AlumnoDAO.consultarPorCarrera`, `consultarMaterias` |
-| **R**ead (catálogos) | Alta/Edición/Baja/Consulta | ✅ Sí | `CatalogoDAO.obtenerCarreras`, `obtenerMaterias` |
-| **R**ead (buscar 1 alumno) | Edición / Baja | ❌ No, busca en un `ArrayList` | `AlumnoController.consultaPorNoControl` |
-| **U**pdate | `VentanaEdicion` | ❌ No, `ArrayList` | `AlumnoController.actualizarAlumno` |
-| **D**elete | `VentanaBaja` | ❌ No, `ArrayList` | `AlumnoController.eliminarAlumno` |
-
-Consecuencia: si das de alta un alumno (se guarda en Oracle) y luego lo buscas en Edición o
-Baja, dice "No se encontró", porque busca en la lista en memoria, que está vacía.
-
-### C — Alta (recorrido completo)
-
-1. `VentanaAlta` constructor → `cargarCatalogos()` llena el combo de carreras y la lista de
-   materias desde la BD (vía `CatalogoController` → `CatalogoDAO`).
-2. Botón Guardar (`jBGuardarActionPerformed`):
-   - Lee campos (`getText().trim()`, `getSelectedItem()`, `getSelectedValuesList()`, `getDate()`).
-   - Valida con `ValidadorAlumno` (si algo falla → `JOptionPane` + `return`).
-   - Arma `new Alumno(null, nombre, correo, carrera, prom, fechaNac, materias, domicilio)`.
-     El `noControl` va en `null` porque lo genera la BD.
-   - `controllerAlta.agregarAlumno(alumno)` → `alumnoDao.agregarAlumno(alumno)`.
-3. El DAO convierte la lista de materias a `"1,4,7"` con `StringBuilder`, llama al SP y
-   regresa el `NO_CONTROL` generado (parámetro OUT).
-4. La vista muestra éxito y llama a `limpiar()`.
-
-### R — Consulta
-
-- **Carga del combo con `SwingWorker`** (`VentanaConsulta.cargarCatalogos`):
-  - `doInBackground()` corre en un hilo aparte → consulta la BD sin congelar la ventana.
-  - `done()` corre en el hilo de Swing (EDT) → ahí sí se pueden tocar componentes.
-  - `get()` obtiene el resultado; si hubo error lanza `ExecutionException` y la
-    `AppException` real está en `e.getCause()`.
-- **Botón Buscar** → `cargarTabla(idCarrera)` → `controller.consultarPorCarrera` → llena un
-  `DefaultTableModel` con `addRow(...)`.
-- **Botón "Ver" de cada fila** → `consultarMaterias(noControl)` (SELECT con `JOIN` a
-  `CAT_MATERIAS`) → muestra las materias en un `JOptionPane`.
-
-### ¿Por qué `ItemCatalogo`?
-
-Guarda **id + nombre**. El combo y la lista muestran el nombre (por el `toString()`), pero
-cuando guardas usas `getId()` para la BD. Por eso el controller agrega
-`new ItemCatalogo(0, "Seleccione una carrera")` en la posición 0, y la validación es
-`getSelectedIndex() <= 0`.
-
----
-
-## 4. Completar UPDATE y DELETE
-
-Todo lo que sigue usa exactamente las plantillas de la guía. Si la practicas, cubres casi todo
-lo que te pueden preguntar.
-
-### 4.1 DAO — `AlumnoDAO.java`
-
-Agrega estos imports si faltan: `model.Domicilio`.
-
-#### R: buscar un alumno por número de control (plantilla SELECT con `?`)
-
+### 7.1 Catálogos (sin `?`)
 ```java
-public Alumno consultarPorNoControl(String noControl) throws AppException
-{
-    String sql = "SELECT e.NO_CONTROL, e.NOMBRE, e.CORREO, e.PROMEDIO, "
-               + "e.FECHA_NACIMIENTO, e.CALLE, c.ID_CARRERA, c.NOMBRE_CARRERA "
+String sql = "SELECT ID_CARRERA, NOMBRE_CARRERA FROM CAT_CARRERAS WHERE ESTATUS = 'S' ORDER BY NOMBRE_CARRERA";
+try (Connection con = Conexion.obtenerConexion();
+     PreparedStatement ps = con.prepareStatement(sql);
+     ResultSet rs = ps.executeQuery()) {
+    while (rs.next()) {
+        carreras.add(new ItemCatalogo(rs.getInt("ID_CARRERA"), rs.getString("NOMBRE_CARRERA")));
+    }
+}
+```
+
+### 7.2 Alumnos por carrera (con `?`) → `AlumnoResumen` → tabla
+```java
+String sql = "SELECT NO_CONTROL, NOMBRE, CORREO, NOMBRE_CARRERA "
+           + "FROM ESTUDIANTES JOIN CAT_CARRERAS USING (ID_CARRERA) "
+           + "WHERE ID_CARRERA = ? ORDER BY NO_CONTROL";
+...
+ps.setInt(1, idCarrera);
+try (ResultSet rs = ps.executeQuery()) {
+    while (rs.next()) {
+        lista.add(new AlumnoResumen(rs.getString("NO_CONTROL"), rs.getString("NOMBRE"),
+                                    rs.getString("CORREO"), rs.getString("NOMBRE_CARRERA")));
+    }
+}
+```
+- `JOIN ... USING (ID_CARRERA)`: une por la columna que se llama igual en las dos tablas. Con `USING`, a esa columna **no** se le pone alias (`e.ID_CARRERA` da error).
+- `JOIN ... ON e.ID_CARRERA = c.ID_CARRERA`: forma general; sirve cuando las columnas se llaman distinto.
+- En la vista:
+```java
+DefaultTableModel modelo = new DefaultTableModel(new String[]{"No.Control", "Nombre", "Correo", "Carrera", "Materias"}, 0);
+for (AlumnoResumen a : lista) {
+    modelo.addRow(new Object[]{a.getNo_control(), a.getNombre(), a.getCorreo(), a.getCarrera(), "Ver"});
+}
+jTableAlumnos.setModel(modelo);
+```
+
+### 7.3 Materias de un alumno (botón "Ver")
+```java
+String sql = "SELECT ID_MATERIA, m.NOMBRE FROM ESTUDIANTE_MATERIA "
+           + "JOIN CAT_MATERIAS m USING (ID_MATERIA) WHERE NO_CONTROL = ? ORDER BY m.NOMBRE";
+```
+Aquí el alias `m` es opcional (`ESTUDIANTE_MATERIA` no tiene `NOMBRE`), pero acostúmbrate a ponerlo: si un día agregas `JOIN ESTUDIANTES`, que también tiene `NOMBRE`, sin alias da ORA-00918 "columna definida de forma ambigua".
+
+### 7.4 Un alumno completo por número de control (NUEVO — lo necesitan Edición, Baja y BuscarAlumno)
+```java
+public Alumno consultarPorNoControl(String noControl) throws AppException {
+    String sql = "SELECT e.NO_CONTROL, e.NOMBRE, e.CORREO, e.PROMEDIO, e.FECHA_NACIMIENTO, "
+               + "       c.ID_CARRERA, c.NOMBRE_CARRERA, d.CALLE "
                + "FROM ESTUDIANTES e "
                + "JOIN CAT_CARRERAS c ON e.ID_CARRERA = c.ID_CARRERA "
+               + "LEFT JOIN DOMICILIO d ON e.NO_CONTROL = d.NO_CONTROL "
                + "WHERE e.NO_CONTROL = ?";
 
     try (Connection con = Conexion.obtenerConexion();
-         PreparedStatement ps = con.prepareStatement(sql))
-    {
+         PreparedStatement ps = con.prepareStatement(sql)) {
+
         ps.setString(1, noControl);
 
-        try (ResultSet rs = ps.executeQuery())
-        {
-            if (rs.next())                        // if: esperamos 1 fila o ninguna
-            {
-                ItemCatalogo carrera = new ItemCatalogo(rs.getInt("ID_CARRERA"),
-                                                        rs.getString("NOMBRE_CARRERA"));
+        try (ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
                 return new Alumno(
                         rs.getString("NO_CONTROL"),
                         rs.getString("NOMBRE"),
                         rs.getString("CORREO"),
-                        carrera,
+                        new ItemCatalogo(rs.getInt("ID_CARRERA"), rs.getString("NOMBRE_CARRERA")),
                         rs.getDouble("PROMEDIO"),
                         rs.getDate("FECHA_NACIMIENTO"),
-                        consultarMaterias(noControl),      // reutiliza el método existente
+                        consultarMaterias(noControl),                 // reutiliza 7.3
                         new Domicilio(rs.getString("CALLE")));
             }
         }
-    } catch (SQLException e)
-    {
+    } catch (SQLException e) {
         throw new AppException(MensajesError.traducir(e), e);
     }
-    return null;                                  // no existe
+    return null;                                                      // no existe
 }
 ```
+- `LEFT JOIN DOMICILIO`: si un alumno no tuviera domicilio, igual sale (con `CALLE` en null). Con `JOIN` normal, desaparecería.
+- Antes de llamar a este método, valida en la vista que el texto sea número (`ValidadorAlumno.validarNoControl`), o Oracle da ORA-01722.
 
-#### U: actualizar (transacción: UPDATE + reemplazar materias)
+---
 
+## 8. UPDATE y DELETE
+
+En el proyecto, **Edición, Baja y BuscarAlumno todavía usan un `ArrayList` en memoria** (`AlumnoController.alumnos`). Por eso no encuentran a los alumnos que están en Oracle. Esto es lo primero que podrían pedirte que completes.
+
+### 8.1 UPDATE — 3 tablas en una transacción
 ```java
-public boolean actualizarAlumno(Alumno alumno) throws AppException
-{
-    String sqlActualizar = "UPDATE ESTUDIANTES "
-                         + "SET NOMBRE = ?, CORREO = ?, ID_CARRERA = ?, PROMEDIO = ?, "
-                         + "    FECHA_NACIMIENTO = ?, CALLE = ? "
+public boolean actualizarAlumno(Alumno alumno) throws AppException {
+    String sqlEstudiante = "UPDATE ESTUDIANTES "
+                         + "SET NOMBRE = ?, CORREO = ?, ID_CARRERA = ?, PROMEDIO = ?, FECHA_NACIMIENTO = ? "
                          + "WHERE NO_CONTROL = ?";
-    String sqlBorrarMaterias  = "DELETE FROM ESTUDIANTE_MATERIA WHERE NO_CONTROL = ?";
-    String sqlInsertarMateria = "INSERT INTO ESTUDIANTE_MATERIA (NO_CONTROL, ID_MATERIA) VALUES (?, ?)";
+    String sqlDomicilio  = "UPDATE DOMICILIO SET CALLE = ? WHERE NO_CONTROL = ?";
+    String sqlBorrarMat  = "DELETE FROM ESTUDIANTE_MATERIA WHERE NO_CONTROL = ?";
+    String sqlInsMat     = "INSERT INTO ESTUDIANTE_MATERIA (NO_CONTROL, ID_MATERIA) VALUES (?, ?)";
 
-    try (Connection con = Conexion.obtenerConexion())
-    {
+    try (Connection con = Conexion.obtenerConexion()) {
         con.setAutoCommit(false);
+        try (PreparedStatement psEst = con.prepareStatement(sqlEstudiante);
+             PreparedStatement psDom = con.prepareStatement(sqlDomicilio);
+             PreparedStatement psDel = con.prepareStatement(sqlBorrarMat);
+             PreparedStatement psIns = con.prepareStatement(sqlInsMat)) {
 
-        try (PreparedStatement ps1 = con.prepareStatement(sqlActualizar);
-             PreparedStatement ps2 = con.prepareStatement(sqlBorrarMaterias);
-             PreparedStatement ps3 = con.prepareStatement(sqlInsertarMateria))
-        {
-            // 1) datos del alumno
-            ps1.setString(1, alumno.getNombre());
-            ps1.setString(2, alumno.getCorreo());
-            ps1.setInt(3, alumno.getCarrera().getId());
-            ps1.setDouble(4, alumno.getProemdio());
-            ps1.setDate(5, new java.sql.Date(alumno.getFechaNacimiento().getTime()));
-            ps1.setString(6, alumno.getDomicilio().getCalle());
-            ps1.setString(7, alumno.getNoControl());          // el del WHERE
-
-            int filas = ps1.executeUpdate();
-            if (filas == 0)                                   // no existe ese alumno
-            {
+            // 1) ESTUDIANTES  (NO_CONTROL solo en el WHERE: es IDENTITY ALWAYS)
+            psEst.setString(1, alumno.getNombre());
+            psEst.setString(2, alumno.getCorreo());
+            psEst.setInt(3, alumno.getCarrera().getId());
+            psEst.setDouble(4, alumno.getProemdio());
+            psEst.setDate(5, new java.sql.Date(alumno.getFechaNacimiento().getTime()));
+            psEst.setString(6, alumno.getNoControl());
+            if (psEst.executeUpdate() == 0) {          // no existe ese alumno
                 con.rollback();
                 return false;
             }
 
-            // 2) borrar sus materias anteriores
-            ps2.setString(1, alumno.getNoControl());
-            ps2.executeUpdate();
+            // 2) DOMICILIO
+            psDom.setString(1, alumno.getDomicilio().getCalle());
+            psDom.setString(2, alumno.getNoControl());
+            psDom.executeUpdate();
 
-            // 3) insertar las materias nuevas (se reutiliza ps3 en cada vuelta)
-            for (ItemCatalogo materia : alumno.getMaterias())
-            {
-                ps3.setString(1, alumno.getNoControl());
-                ps3.setInt(2, materia.getId());
-                ps3.executeUpdate();
+            // 3) MATERIAS: borrar todas y volver a insertar las seleccionadas
+            psDel.setString(1, alumno.getNoControl());
+            psDel.executeUpdate();
+            for (ItemCatalogo materia : alumno.getMaterias()) {
+                psIns.setString(1, alumno.getNoControl());
+                psIns.setInt(2, materia.getId());
+                psIns.executeUpdate();
             }
 
             con.commit();
             return true;
-
-        } catch (SQLException e)
-        {
+        } catch (SQLException e) {
             con.rollback();
             throw e;
         }
-    } catch (SQLException e)
-    {
+    } catch (SQLException e) {
         throw new AppException(MensajesError.traducir(e), e);
     }
 }
 ```
+¿Por qué "borrar e insertar" las materias? Porque es una relación N:M: el usuario pudo quitar unas y agregar otras. Dentro de la transacción es seguro.
 
-> ¿Por qué "borrar e insertar" las materias en vez de actualizarlas? Porque es una relación
-> muchos a muchos: el usuario pudo quitar unas y agregar otras. Borrar todas y volver a
-> insertar las seleccionadas es lo más simple y, dentro de la transacción, es seguro.
-
-#### D: eliminar (transacción: primero hijos, luego padre)
-
+### 8.2 DELETE — de las hijas a la padre
 ```java
-public boolean eliminarAlumno(String noControl) throws AppException
-{
+public boolean eliminarAlumno(String noControl) throws AppException {
     String sqlMaterias   = "DELETE FROM ESTUDIANTE_MATERIA WHERE NO_CONTROL = ?";
+    String sqlDomicilio  = "DELETE FROM DOMICILIO WHERE NO_CONTROL = ?";
     String sqlEstudiante = "DELETE FROM ESTUDIANTES WHERE NO_CONTROL = ?";
 
-    try (Connection con = Conexion.obtenerConexion())
-    {
+    try (Connection con = Conexion.obtenerConexion()) {
         con.setAutoCommit(false);
-
         try (PreparedStatement ps1 = con.prepareStatement(sqlMaterias);
-             PreparedStatement ps2 = con.prepareStatement(sqlEstudiante))
-        {
-            ps1.setString(1, noControl);
-            ps1.executeUpdate();
+             PreparedStatement ps2 = con.prepareStatement(sqlDomicilio);
+             PreparedStatement ps3 = con.prepareStatement(sqlEstudiante)) {
 
-            ps2.setString(1, noControl);
-            int filas = ps2.executeUpdate();
+            ps1.setString(1, noControl);  ps1.executeUpdate();
+            ps2.setString(1, noControl);  ps2.executeUpdate();
+            ps3.setString(1, noControl);
+            int filas = ps3.executeUpdate();
 
             con.commit();
             return filas > 0;
-
-        } catch (SQLException e)
-        {
+        } catch (SQLException e) {
             con.rollback();
             throw e;
         }
-    } catch (SQLException e)
-    {
+    } catch (SQLException e) {
         throw new AppException(MensajesError.traducir(e), e);
     }
 }
 ```
+Si borras primero `ESTUDIANTES` → **ORA-02292** (tiene registros hijos en `DOMICILIO` y `ESTUDIANTE_MATERIA`).
 
-> El orden importa: `ESTUDIANTE_MATERIA` tiene una **llave foránea** hacia `ESTUDIANTES`.
-> Si borras primero al estudiante, Oracle lanza **ORA-02292** (registro hijo encontrado).
-> (Alternativa: definir la FK con `ON DELETE CASCADE` y hacer un solo DELETE).
+### 8.3 Alternativa: UPDATE y DELETE con procedimiento (si te piden "hazlo con SP")
+```sql
+CREATE OR REPLACE PROCEDURE SP_ELIMINAR_ALUMNO (P_NO_CONTROL IN NUMBER, P_FILAS OUT NUMBER) AS
+BEGIN
+    DELETE FROM ESTUDIANTE_MATERIA WHERE NO_CONTROL = P_NO_CONTROL;
+    DELETE FROM DOMICILIO          WHERE NO_CONTROL = P_NO_CONTROL;
+    DELETE FROM ESTUDIANTES        WHERE NO_CONTROL = P_NO_CONTROL;
+    P_FILAS := SQL%ROWCOUNT;          -- filas del último DELETE (0 = no existía)
+    COMMIT;
+EXCEPTION
+    WHEN OTHERS THEN ROLLBACK; RAISE;
+END SP_ELIMINAR_ALUMNO;
+/
 
-**Variante "baja lógica"** (muy común en exámenes): en lugar de borrar, se marca inactivo.
-```java
-String sql = "UPDATE ESTUDIANTES SET ESTATUS = 'N' WHERE NO_CONTROL = ?";
-// plantilla INSERT/UPDATE/DELETE normal, sin transacción (una sola sentencia)
+CREATE OR REPLACE PROCEDURE SP_ACTUALIZAR_ALUMNO (
+    P_NO_CONTROL IN NUMBER, P_NOMBRE IN VARCHAR2, P_CORREO IN VARCHAR2, P_ID_CARRERA IN NUMBER,
+    P_PROMEDIO IN NUMBER, P_FECHA_NACIMIENTO IN DATE, P_CALLE IN VARCHAR2, P_MATERIAS IN VARCHAR2
+) AS
+BEGIN
+    UPDATE ESTUDIANTES
+       SET NOMBRE = P_NOMBRE, CORREO = P_CORREO, ID_CARRERA = P_ID_CARRERA,
+           PROMEDIO = P_PROMEDIO, FECHA_NACIMIENTO = P_FECHA_NACIMIENTO
+     WHERE NO_CONTROL = P_NO_CONTROL;
+
+    UPDATE DOMICILIO SET CALLE = P_CALLE WHERE NO_CONTROL = P_NO_CONTROL;
+
+    DELETE FROM ESTUDIANTE_MATERIA WHERE NO_CONTROL = P_NO_CONTROL;
+    INSERT INTO ESTUDIANTE_MATERIA (NO_CONTROL, ID_MATERIA)
+    SELECT P_NO_CONTROL, TO_NUMBER(REGEXP_SUBSTR(P_MATERIAS, '[^,]+', 1, LEVEL))
+      FROM DUAL CONNECT BY REGEXP_SUBSTR(P_MATERIAS, '[^,]+', 1, LEVEL) IS NOT NULL;
+
+    COMMIT;
+EXCEPTION
+    WHEN OTHERS THEN ROLLBACK; RAISE;
+END SP_ACTUALIZAR_ALUMNO;
+/
 ```
-Igual que los catálogos, que se filtran con `WHERE ESTATUS = 'S'`.
-
-### 4.2 Controller — `AlumnoController.java`
-
-Reemplaza los métodos que usan el `ArrayList` por llamadas al DAO:
-
 ```java
-public Alumno consultaPorNoControl(String noControl) throws AppException
-{
-    return alumnoDao.consultarPorNoControl(noControl);
-}
-
-public boolean actualizarAlumno(Alumno alumno) throws AppException
-{
-    return alumnoDao.actualizarAlumno(alumno);
-}
-
-public boolean eliminarAlumno(String noControl) throws AppException
-{
-    return alumnoDao.eliminarAlumno(noControl);
+// Java para eliminar con SP
+try (Connection con = Conexion.obtenerConexion();
+     CallableStatement cs = con.prepareCall("{call SP_ELIMINAR_ALUMNO(?, ?)}")) {
+    cs.setInt(1, Integer.parseInt(noControl));
+    cs.registerOutParameter(2, Types.INTEGER);
+    cs.execute();
+    return cs.getInt(2) > 0;
 }
 ```
 
-Ahora lanzan `AppException`, así que **las vistas deben usar try/catch** (el compilador te
-lo va a exigir: es una excepción *checked*).
-
-### 4.3 Vistas
-
-**`VentanaEdicion` / `VentanaBaja` – botón Buscar:**
+### 8.4 Controller — cambiar el ArrayList por el DAO
 ```java
+public Alumno consultaPorNoControl(String noControl) throws AppException { return alumnoDao.consultarPorNoControl(noControl); }
+public boolean actualizarAlumno(Alumno alumno) throws AppException     { return alumnoDao.actualizarAlumno(alumno); }
+public boolean eliminarAlumno(String noControl) throws AppException    { return alumnoDao.eliminarAlumno(noControl); }
+```
+Borra también `private List<Alumno> alumnos` y `consultarAlumnos()` (la práctica B1 ya lo pedía). El compilador te marcará `VentanaConsulta.jTableAlumnosMouseClicked` y `VentanaBuscarAlumno`: cámbialos para que usen `consultaPorNoControl` / `consultarMaterias`.
+
+### 8.5 Vistas
+**Buscar** (VentanaEdicion, VentanaBaja, VentanaBuscarAlumno):
+```java
+String noControl = jTxt_BuscarNoControl.getText().trim();
+String error = ValidadorAlumno.validarNoControl(noControl);       // vacío o no numérico
+if (error != null) {
+    JOptionPane.showMessageDialog(this, error, "Campo requerido", JOptionPane.WARNING_MESSAGE);
+    return;
+}
 Alumno alumno;
-try
-{
+try {
     alumno = controllerEdicion.consultaPorNoControl(noControl);
-} catch (AppException e)
-{
-    log.error("Error al buscar alumno {}", noControl, e);
+} catch (AppException e) {
+    log.error("Error al buscar al alumno {}", noControl, e);
     JOptionPane.showMessageDialog(this, e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
     return;
 }
-if (alumno == null) { /* "No se encontró..." como ya está */ }
-// ... llenar campos como ya está
+if (alumno == null) {
+    JOptionPane.showMessageDialog(this, "No existe un alumno con ese número de control.");
+    return;
+}
+// llenar campos: setText, seleccionar carrera por id (5.2), materias por id, jDCFechaNac.setDate(...)
+jTxt_Calle.setText(alumno.getDomicilio().getCalle());
 ```
 
-**`VentanaEdicion` – botón Guardar** (al final, en lugar de la llamada directa):
+**Guardar edición:**
 ```java
-try
-{
-    boolean ok = controllerEdicion.actualizarAlumno(nuevoAlumno);
-    if (!ok)
-    {
-        JOptionPane.showMessageDialog(this, "No existe un alumno con ese número de control.",
-                "Sin cambios", JOptionPane.WARNING_MESSAGE);
+try {
+    if (!controllerEdicion.actualizarAlumno(nuevoAlumno)) {
+        JOptionPane.showMessageDialog(this, "No existe un alumno con ese número de control.");
         return;
     }
     log.info("Alumno actualizado: {}", no_control);
-    JOptionPane.showMessageDialog(this, "Alumno actualizado correctamente.",
-            "Éxito", JOptionPane.INFORMATION_MESSAGE);
+    JOptionPane.showMessageDialog(this, "Alumno actualizado correctamente.");
     limpiar();
-} catch (AppException e)
-{
+} catch (AppException e) {
     log.warn("Actualización rechazada para {}: {}", no_control, e.getMessage());
     JOptionPane.showMessageDialog(this, e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
 }
 ```
 
-**`VentanaBaja` – botón Eliminar:**
+**Eliminar:**
 ```java
-String numeroControl = jTxt_BuscarNoControl.getText().trim();
-if (numeroControl.isEmpty())
-{
-    JOptionPane.showMessageDialog(this, "Primero busca un alumno.");
-    return;
-}
-int respuesta = JOptionPane.showConfirmDialog(this, "¿Desea dar de baja?",
-        "Baja de estudiante", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-if (respuesta != JOptionPane.YES_OPTION) return;
-
-try
-{
-    if (controllerBaja.eliminarAlumno(numeroControl))
-    {
+int r = JOptionPane.showConfirmDialog(this, "¿Desea dar de baja?", "Baja", JOptionPane.YES_NO_OPTION);
+if (r != JOptionPane.YES_OPTION) return;
+try {
+    if (controllerBaja.eliminarAlumno(numeroControl)) {
         log.info("Alumno eliminado: {}", numeroControl);
         JOptionPane.showMessageDialog(this, "Alumno eliminado correctamente.");
         limpiar();
-    } else
-    {
+    } else {
         JOptionPane.showMessageDialog(this, "No existe ese alumno.");
     }
-} catch (AppException e)
-{
-    log.error("Error al eliminar {}", numeroControl, e);
+} catch (AppException e) {
+    log.error("Error al eliminar a {}", numeroControl, e);
     JOptionPane.showMessageDialog(this, e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
 }
 ```
-(Agrega el `Logger` a estas ventanas igual que en `VentanaAlta`.)
 
 ---
 
-## 5. Armar un proyecto desde cero
+## 9. Recetas de cambios típicos de examen
 
-Ejemplo: CRUD de **Productos** (sirve para cualquier entidad que te pidan).
+Todas siguen el orden **BD → Model → DAO → Controller → Vista → arreglar errores de compilación**.
 
-### Paso 0 — Base de datos (SQL Developer)
+### 9.1 Checklist "agregar un campo a Alumno"
+- [ ] `ALTER TABLE` (y probar un `SELECT` en SQL Developer)
+- [ ] Si el alta es con SP: agregar el parámetro al SP **y recorrer los índices de `?`** (el OUT pasa de 8 a 9)
+- [ ] `Alumno`: atributo + parámetro en el constructor + getter
+- [ ] DAO: INSERT (o SP), `consultarPorNoControl` (SELECT + `rs.getXxx`), UPDATE
+- [ ] Si se muestra en la consulta: SELECT de `consultarPorCarrera` + `AlumnoResumen` + columna en el `DefaultTableModel`
+- [ ] Vista: componente en Design, leer, validar, armar el objeto, `limpiar()`, llenar al buscar
+- [ ] Ctrl+F `new Alumno(` en todo el proyecto y corregir cada uno
+
+### 9.2 Agregar SEXO al alumno (usa `CAT_SEXO`, que ya existe)
+
+**BD**
 ```sql
-CREATE TABLE CAT_CATEGORIAS (
-    ID_CATEGORIA NUMBER PRIMARY KEY,
-    NOMBRE       VARCHAR2(50) NOT NULL,
-    ESTATUS      CHAR(1) DEFAULT 'S' CHECK (ESTATUS IN ('S','N'))
-);
-
-CREATE TABLE PRODUCTOS (
-    ID_PRODUCTO  NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    NOMBRE       VARCHAR2(100) NOT NULL,
-    PRECIO       NUMBER(10,2) CHECK (PRECIO >= 0),
-    FECHA_ALTA   DATE,
-    ID_CATEGORIA NUMBER REFERENCES CAT_CATEGORIAS(ID_CATEGORIA)
-);
-
-INSERT INTO CAT_CATEGORIAS VALUES (1, 'Bebidas', 'S');
-INSERT INTO CAT_CATEGORIAS VALUES (2, 'Snacks',  'S');
+ALTER TABLE ESTUDIANTES ADD ID_SEXO CHAR(1);
+UPDATE ESTUDIANTES SET ID_SEXO = 'F' WHERE NO_CONTROL = 1;   -- los que ya existen
+UPDATE ESTUDIANTES SET ID_SEXO = 'M' WHERE NO_CONTROL = 2;
 COMMIT;
+ALTER TABLE ESTUDIANTES MODIFY ID_SEXO NOT NULL;              -- NOT NULL hasta que todos tengan valor
+ALTER TABLE ESTUDIANTES ADD CONSTRAINT FK_ESTUDIANTES_SEXO
+      FOREIGN KEY (ID_SEXO) REFERENCES CAT_SEXO (ID_SEXO);
 ```
+(Si haces `ADD ID_SEXO CHAR(1) NOT NULL` directo con filas existentes → ORA-01758.)
 
-### Paso 1 — Proyecto Maven en NetBeans y `pom.xml`
-Java with Maven → Java Application. Dependencias mínimas:
-```xml
-<dependencies>
-    <dependency>                         <!-- driver de Oracle -->
-        <groupId>com.oracle.database.jdbc</groupId>
-        <artifactId>ojdbc11</artifactId>
-        <version>23.26.3.0.0</version>
-    </dependency>
-    <dependency>                         <!-- logs -->
-        <groupId>ch.qos.logback</groupId>
-        <artifactId>logback-classic</artifactId>
-        <version>1.5.20</version>
-    </dependency>
-    <dependency>                         <!-- selector de fecha (opcional) -->
-        <groupId>com.toedter</groupId>
-        <artifactId>jcalendar</artifactId>
-        <version>1.4</version>
-    </dependency>
-</dependencies>
-```
-Y en `<properties>`: `<exec.mainClass>app.Main</exec.mainClass>`.
-
-### Paso 2 — Paquetes
-`app`, `model`, `database`, `controller`, `exception`, `views` y `src/main/resources/logback.xml`
-(copia el del proyecto).
-
-### Paso 3 — `database/Conexion.java`
+**Model.** El id es `CHAR(1)` (`'F'`, `'M'`): **`ItemCatalogo` no sirve** porque su id es `int`. Hay dos opciones:
+- (a) Clase nueva:
 ```java
-public class Conexion {
-    private static final String URL     = "jdbc:oracle:thin:@//localhost:1521/orcl19c";
-    private static final String USUARIO = "MI_USUARIO";
-    private static final String CLAVE   = "mi_clave";
-
-    public static Connection obtenerConexion() throws SQLException {
-        return DriverManager.getConnection(URL, USUARIO, CLAVE);
-    }
+public class Sexo {
+    private final String id;            // "F" / "M"
+    private final String descripcion;
+    public Sexo(String id, String descripcion) { this.id = id; this.descripcion = descripcion; }
+    public String getId() { return id; }
+    public String getDescripcion() { return descripcion; }
+    @Override public String toString() { return descripcion; }
 }
 ```
-Pruébala con una clase `PruebaConexion` (`con.isValid(2)` debe dar `true`) **antes** de seguir.
-Formato de la URL: `jdbc:oracle:thin:@//HOST:PUERTO/SERVICIO`.
-
-### Paso 4 — `exception/AppException` y `MensajesError`
-Cópialas del proyecto (cambia los nombres de constraints en el `case 1`).
-
-### Paso 5 — Modelo
+- (b) Dos `JRadioButton` (Femenino/Masculino) en un `ButtonGroup`, y guardar un `String`:
 ```java
-public class Producto {
-    private int id;
-    private String nombre;
-    private double precio;
-    private Date fechaAlta;
-    private ItemCatalogo categoria;
-    // constructor + getters
-}
+String sexo = jRbFemenino.isSelected() ? "F" : jRbMasculino.isSelected() ? "M" : null;
+if (sexo == null) { JOptionPane.showMessageDialog(this, "Seleccione el sexo"); return; }
 ```
-Y `ItemCatalogo` (id + nombre + `toString()` que regrese el nombre) para el combo.
 
-### Paso 6 — DAO (las 5 operaciones)
+`Alumno`: agrega `private Sexo sexo;` (o `String idSexo`) al constructor y un getter.
 
+**DAO catálogo** (si usas combo)
 ```java
-public class ProductoDAO {
-
-    // C
-    public int agregar(Producto p) throws AppException {
-        String sql = "INSERT INTO PRODUCTOS (NOMBRE, PRECIO, FECHA_ALTA, ID_CATEGORIA) VALUES (?, ?, ?, ?)";
-        try (Connection con = Conexion.obtenerConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, p.getNombre());
-            ps.setDouble(2, p.getPrecio());
-            ps.setDate(3, new java.sql.Date(p.getFechaAlta().getTime()));
-            ps.setInt(4, p.getCategoria().getId());
-            return ps.executeUpdate();
-        } catch (SQLException e) {
-            throw new AppException(MensajesError.traducir(e), e);
+public List<Sexo> obtenerSexos() throws AppException {
+    List<Sexo> lista = new ArrayList<>();
+    String sql = "SELECT ID_SEXO, DESCRIPCION FROM CAT_SEXO ORDER BY DESCRIPCION";
+    try (Connection con = Conexion.obtenerConexion();
+         PreparedStatement ps = con.prepareStatement(sql);
+         ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+            lista.add(new Sexo(rs.getString("ID_SEXO"), rs.getString("DESCRIPCION")));
         }
+    } catch (SQLException e) {
+        throw new AppException(MensajesError.traducir(e), e);
     }
-
-    // R (todos)
-    public List<Producto> consultarTodos() throws AppException {
-        List<Producto> lista = new ArrayList<>();
-        String sql = "SELECT p.ID_PRODUCTO, p.NOMBRE, p.PRECIO, p.FECHA_ALTA, "
-                   + "c.ID_CATEGORIA, c.NOMBRE AS NOMBRE_CAT "
-                   + "FROM PRODUCTOS p JOIN CAT_CATEGORIAS c ON p.ID_CATEGORIA = c.ID_CATEGORIA "
-                   + "ORDER BY p.ID_PRODUCTO";
-        try (Connection con = Conexion.obtenerConexion();
-             PreparedStatement ps = con.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                lista.add(new Producto(rs.getInt("ID_PRODUCTO"), rs.getString("NOMBRE"),
-                        rs.getDouble("PRECIO"), rs.getDate("FECHA_ALTA"),
-                        new ItemCatalogo(rs.getInt("ID_CATEGORIA"), rs.getString("NOMBRE_CAT"))));
-            }
-        } catch (SQLException e) {
-            throw new AppException(MensajesError.traducir(e), e);
-        }
-        return lista;
-    }
-
-    // R (uno) → igual que el anterior pero con WHERE p.ID_PRODUCTO = ?, try anidado e if (rs.next())
-
-    // U
-    public boolean actualizar(Producto p) throws AppException {
-        String sql = "UPDATE PRODUCTOS SET NOMBRE = ?, PRECIO = ?, ID_CATEGORIA = ? WHERE ID_PRODUCTO = ?";
-        try (Connection con = Conexion.obtenerConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, p.getNombre());
-            ps.setDouble(2, p.getPrecio());
-            ps.setInt(3, p.getCategoria().getId());
-            ps.setInt(4, p.getId());
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            throw new AppException(MensajesError.traducir(e), e);
-        }
-    }
-
-    // D
-    public boolean eliminar(int id) throws AppException {
-        String sql = "DELETE FROM PRODUCTOS WHERE ID_PRODUCTO = ?";
-        try (Connection con = Conexion.obtenerConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, id);
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            throw new AppException(MensajesError.traducir(e), e);
-        }
-    }
+    return lista;
 }
 ```
+`CatalogoController.obtenerSexos()`: agrega `new Sexo("", "Seleccione")` al inicio, como se hace con las carreras.
 
-Fíjate que **C, U y D son la misma plantilla**; solo cambia el SQL y los `setXxx`.
-
-### Paso 7 — Controller
+**Alta con SP**
+```sql
+-- agregar  P_ID_SEXO IN CHAR  antes del OUT, y en el INSERT:
+INSERT INTO ESTUDIANTES (NOMBRE, CORREO, ID_CARRERA, PROMEDIO, FECHA_NACIMIENTO, ID_SEXO)
+VALUES (P_NOMBRE, P_CORREO, P_ID_CARRERA, P_PROMEDIO, P_FECHA_NACIMIENTO, P_ID_SEXO)
+RETURNING NO_CONTROL INTO P_NO_CONTROL;
+```
 ```java
-public class ProductoController {
-    private final ProductoDAO dao = new ProductoDAO();
-    public int agregar(Producto p) throws AppException          { return dao.agregar(p); }
-    public List<Producto> consultarTodos() throws AppException  { return dao.consultarTodos(); }
-    public boolean actualizar(Producto p) throws AppException   { return dao.actualizar(p); }
-    public boolean eliminar(int id) throws AppException         { return dao.eliminar(id); }
-}
+String sql = "{call SP_INSERTAR_ALUMNO(?, ?, ?, ?, ?, ?, ?, ?, ?)}";   // ahora 9
+...
+cs.setString(8, alumno.getSexo().getId());
+cs.registerOutParameter(9, Types.INTEGER);                             // el OUT se recorre
+cs.execute();
+return cs.getInt(9);
 ```
+Si el número de `?` no coincide con el SP: **PLS-00306** "número o tipos de argumentos erróneos".
 
-### Paso 8 — Vista (JFrame Form) — patrón de cada botón
+**Consultar / editar:** agrega `e.ID_SEXO` al SELECT (o un `JOIN CAT_SEXO s ON e.ID_SEXO = s.ID_SEXO` para traer la `DESCRIPCION`) y `ID_SEXO = ?` al UPDATE.
+
+### 9.3 Agregar un campo a DOMICILIO (p. ej. COLONIA o TELEFONO)
+```sql
+ALTER TABLE DOMICILIO ADD COLONIA VARCHAR2(80);
+```
+- `Domicilio`: `private final String colonia;` + constructor `(calle, colonia)` + getter → corrige cada `new Domicilio(`.
+- SP / INSERT: `INSERT INTO DOMICILIO (NO_CONTROL, CALLE, COLONIA) VALUES (?, ?, ?)` (si es SP, un `?` más).
+- UPDATE: `UPDATE DOMICILIO SET CALLE = ?, COLONIA = ? WHERE NO_CONTROL = ?`.
+- SELECT por número de control: `d.CALLE, d.COLONIA` → `new Domicilio(rs.getString("CALLE"), rs.getString("COLONIA"))`.
+- Vista: `jTxt_Colonia` (leer, validar, limpiar, llenar al buscar).
+
+### 9.4 Baja lógica en lugar de física
+```sql
+ALTER TABLE ESTUDIANTES ADD ESTATUS CHAR(1) DEFAULT 'S' NOT NULL;     -- con DEFAULT sí se puede NOT NULL directo
+ALTER TABLE ESTUDIANTES ADD CONSTRAINT CK_ESTUDIANTES_ESTATUS CHECK (ESTATUS IN ('S','N'));
+```
 ```java
-private void jBGuardarActionPerformed(java.awt.event.ActionEvent evt) {
-    // 1. Leer
-    String nombre = jTxtNombre.getText().trim();
-    String txtPrecio = jTxtPrecio.getText().trim();
-    // 2. Validar
-    if (nombre.isEmpty()) { JOptionPane.showMessageDialog(this, "Falta el nombre"); return; }
-    double precio;
-    try { precio = Double.parseDouble(txtPrecio); }
-    catch (NumberFormatException e) { JOptionPane.showMessageDialog(this, "Precio inválido"); return; }
-    // 3. Armar objeto
-    Producto p = new Producto(0, nombre, precio, new Date(),
-                              (ItemCatalogo) jCbCategoria.getSelectedItem());
-    // 4. Llamar al controller dentro de try/catch
-    try {
-        controller.agregar(p);
-        log.info("Producto guardado: {}", nombre);
-        JOptionPane.showMessageDialog(this, "Guardado");
-        limpiar();
-    } catch (AppException e) {
-        log.error("Error al guardar {}", nombre, e);
-        JOptionPane.showMessageDialog(this, e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+public boolean darDeBaja(String noControl) throws AppException {
+    String sql = "UPDATE ESTUDIANTES SET ESTATUS = 'N' WHERE NO_CONTROL = ? AND ESTATUS = 'S'";
+    try (Connection con = Conexion.obtenerConexion();
+         PreparedStatement ps = con.prepareStatement(sql)) {
+        ps.setString(1, noControl);
+        return ps.executeUpdate() > 0;                   // 0 = no existe o ya estaba dado de baja
+    } catch (SQLException e) {
+        throw new AppException(MensajesError.traducir(e), e);
     }
 }
 ```
-**Leer → Validar → Armar objeto → try { controller } catch (AppException) { mensaje }.**
-Ese patrón se repite en Alta, Edición y Baja.
+Agrega `AND ESTATUS = 'S'` a **todas** las consultas de alumnos (`consultarPorCarrera`, `consultarPorNoControl`). Sin transacción: es una sola sentencia y no toca a las hijas.
+Extra: "Reactivar" = lo mismo con `SET ESTATUS = 'S'`.
 
-### Paso 9 — Main
+### 9.5 "Todas las carreras" en la consulta
+Controller: agrega `new ItemCatalogo(-1, "Todas las carreras")` (o usa el índice 0). En el DAO:
 ```java
-public static void main(String[] args) {
-    java.awt.EventQueue.invokeLater(() -> new VentanaHome(new ProductoController()).setVisible(true));
-}
+String sql = "SELECT NO_CONTROL, NOMBRE, CORREO, NOMBRE_CARRERA "
+           + "FROM ESTUDIANTES JOIN CAT_CARRERAS USING (ID_CARRERA) "
+           + (idCarrera > 0 ? "WHERE ID_CARRERA = ? " : "")
+           + "ORDER BY NO_CONTROL";
+...
+if (idCarrera > 0) ps.setInt(1, idCarrera);
+```
+Ajusta también la validación del botón Buscar (que ya no rechace esa opción).
+
+### 9.6 Buscar por nombre (LIKE)
+```java
+String sql = "SELECT NO_CONTROL, NOMBRE, CORREO, NOMBRE_CARRERA "
+           + "FROM ESTUDIANTES JOIN CAT_CARRERAS USING (ID_CARRERA) "
+           + "WHERE UPPER(NOMBRE) LIKE ? ORDER BY NOMBRE";
+...
+ps.setString(1, "%" + texto.toUpperCase() + "%");     // los % van en el VALOR, no en el SQL
+```
+Reutiliza `AlumnoResumen` y `cargarTabla` (por ejemplo, crea un `cargarTabla(List<AlumnoResumen> lista)` que solo pinte).
+
+### 9.7 Agregar columnas a la tabla de consulta (p. ej. PROMEDIO)
+1. SELECT: `..., PROMEDIO, ...`
+2. `AlumnoResumen`: `private final double promedio;` + constructor + getter
+3. DAO: `rs.getDouble("PROMEDIO")`
+4. Vista: `"Promedio"` en `columnas[]` y `a.getPromedio()` en la fila. Ojo: si la columna "Materias" cambia de posición, revisa los índices `getValueAt(row, 0)` del botón "Ver".
+
+### 9.8 Filtros con condición numérica / rango
+```java
+"... WHERE PROMEDIO >= ? ORDER BY PROMEDIO DESC"          → ps.setDouble(1, minimo);
+"... WHERE FECHA_NACIMIENTO BETWEEN ? AND ?"              → ps.setDate(1, ...); ps.setDate(2, ...);
 ```
 
-### Checklist si "no conecta"
-- ¿Está levantado Oracle y el listener? ¿El servicio es `orcl19c` (o `XEPDB1`, `FREEPDB1`...)?
-- ¿Usuario/contraseña correctos? → ORA-01017.
-- ¿Está `ojdbc11` en el pom y Maven descargó dependencias (Clean and Build)?
-- ¿El usuario tiene permisos sobre las tablas?
-- ¿Hiciste `COMMIT` después de insertar datos de prueba en SQL Developer? Si no, Java no los ve.
+### 9.9 Conteos y agregados
+```java
+String sql = "SELECT NOMBRE_CARRERA, COUNT(*) AS TOTAL, ROUND(AVG(PROMEDIO), 2) AS PROM "
+           + "FROM ESTUDIANTES JOIN CAT_CARRERAS USING (ID_CARRERA) "
+           + "GROUP BY NOMBRE_CARRERA ORDER BY NOMBRE_CARRERA";
+// rs.getString("NOMBRE_CARRERA"), rs.getInt("TOTAL"), rs.getDouble("PROM")
+```
+Un solo número: `SELECT COUNT(*) FROM ESTUDIANTES WHERE ID_CARRERA = ?` → `if (rs.next()) total = rs.getInt(1);`
+
+### 9.10 CRUD de un catálogo (p. ej. administrar carreras)
+```java
+// Alta (ID_CARRERA es IDENTITY, ESTATUS y FECHA_CREACION tienen DEFAULT)
+"INSERT INTO CAT_CARRERAS (NOMBRE_CARRERA) VALUES (?)"
+// Renombrar
+"UPDATE CAT_CARRERAS SET NOMBRE_CARRERA = ? WHERE ID_CARRERA = ?"
+// Desactivar (no se borra porque ESTUDIANTES la referencia → ORA-02292)
+"UPDATE CAT_CARRERAS SET ESTATUS = 'N' WHERE ID_CARRERA = ?"
+```
+Nombre repetido → ORA-00001 con `UQ_CAT_CARRERA_NOMBRE` (agrega el mensaje en `MensajesError`).
+
+### 9.11 Agregar una materia a un alumno sin editar todo
+```java
+"INSERT INTO ESTUDIANTE_MATERIA (NO_CONTROL, ID_MATERIA) VALUES (?, ?)"   // ORA-00001 si ya la tiene
+"DELETE FROM ESTUDIANTE_MATERIA WHERE NO_CONTROL = ? AND ID_MATERIA = ?"  // quitar una
+```
+
+### 9.12 Nueva validación
+- En la vista, antes de armar el objeto: `if (...) { JOptionPane...; return; }`
+- O en la BD, con un CHECK (se traduce con `case 2290` en `MensajesError`):
+```sql
+ALTER TABLE ESTUDIANTES ADD CONSTRAINT CK_ESTUDIANTES_NOMBRE CHECK (LENGTH(NOMBRE) >= 3);
+```
+- `ValidadorAlumno` es una **librería aparte** (jar). Si la modificas, tienes que recompilarla e instalarla (Clean and Build en ese proyecto) antes de que el proyecto principal vea el cambio. En el examen es más rápido validar directo en la vista.
+
+### 9.13 Agregar una ventana nueva
+1. New → JFrame Form en `views`.
+2. Constructor que reciba el controller: `public VentanaX(AlumnoController controller) { initComponents(); this.controller = controller; ... }`
+3. En `VentanaHome`: un `JMenuItem` → doble clic → `new VentanaX(controllerGeneral).setVisible(true); this.dispose();`
+4. Botón Regresar: `new VentanaHome(controller).setVisible(true); this.dispose();`
+
+### 9.14 Exportar la consulta a PDF (OpenPDF ya está en el pom)
+Arregla `ControllerPDF`: que reciba `List<AlumnoResumen>`, que use `PdfPTable(4)` y que agregue **4 celdas por alumno** (no_control, nombre, correo, carrera). En la vista, llámalo con la misma lista de `consultarPorCarrera`.
 
 ---
 
-## 6. Errores del proyecto
+## 10. Hilos (SwingWorker)
 
-Buenos para practicar "encuentra y corrige el error":
+| Hilo | Nombre | Qué hace |
+|---|---|---|
+| main | `main` | `Main.main()`, configura FlatLaf y termina |
+| EDT | `AWT-EventQueue-0` | Pinta la interfaz y ejecuta **todos** los `ActionPerformed` |
+| Worker | `SwingWorker-pool-1-thread-1` | Trabajo lento (BD) sin congelar la ventana |
+
+Las dos reglas: (1) nada lento en el EDT; (2) los componentes solo se tocan desde el EDT.
+
+Solo `VentanaConsulta.cargarCatalogos()` usa un worker:
+```java
+SwingWorker<List<ItemCatalogo>, Void> worker = new SwingWorker<>() {
+    @Override protected List<ItemCatalogo> doInBackground() throws AppException {
+        return new CatalogoController().obtenerCarreras();       // otro hilo: BD, sin tocar componentes
+    }
+    @Override protected void done() {                            // EDT: ya se puede tocar el combo
+        try {
+            List<ItemCatalogo> carreras = get();
+            jCbFiltroCarrera.setModel(new DefaultComboBoxModel<>(carreras.toArray(new ItemCatalogo[0])));
+            jCbFiltroCarrera.setEnabled(true);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException e) {
+            Throwable causa = e.getCause();                      // la AppException real
+            JOptionPane.showMessageDialog(VentanaConsulta.this, causa.getMessage());
+        }
+    }
+};
+worker.execute();
+```
+- `EventQueue.invokeLater` / `SwingUtilities.invokeLater`: "ejecuta esto en el EDT cuando puedas" (en `Main` y en el mensaje de error de `VentanaAlta`).
+- `Thread.sleep(4000)` comentado en `CatalogoDAO`: descoméntalo para ver la diferencia entre Consulta (abre al instante con "Cargando...") y Alta (tarda 4 s en abrir).
+- El log muestra `[Thread-0]`: una versión anterior usaba `new Thread(...)` a mano antes del SwingWorker.
+
+---
+
+## 11. Errores frecuentes y cómo diagnosticarlos
+
+### 11.1 Oracle (los ves en el log, en la causa de la `AppException`)
+| Código | Significado | Causa típica en este proyecto |
+|---|---|---|
+| ORA-00001 | Valor único duplicado | correo repetido, materia repetida al alumno |
+| ORA-00904 | Identificador no válido | columna mal escrita en el SQL, o columna nueva que no agregaste con ALTER |
+| ORA-00917 / 00933 | Falta coma / comando mal terminado | **espacio faltante al concatenar Strings**: `"...CORREO" + "FROM..."` → `CORREOFROM` |
+| ORA-00918 | Columna ambigua | `NOMBRE` existe en las dos tablas del JOIN: usa alias |
+| ORA-00942 | La tabla o vista no existe | tabla mal escrita o usuario equivocado en `Conexion` |
+| ORA-01017 | Usuario/contraseña inválidos | `Conexion` |
+| ORA-01031 | Privilegios insuficientes | falta `GRANT CREATE PROCEDURE` |
+| ORA-01400 | NOT NULL | mandaste null (p. ej. calle vacía o fecha nula) |
+| ORA-01722 | Número no válido | `NO_CONTROL` con letras, o `'1,2'` donde se esperaba un número |
+| ORA-01758 | No se puede agregar NOT NULL a una tabla con datos | usa DEFAULT o llena primero (9.2) |
+| ORA-02290 | CHECK violado | promedio fuera de 0–10, correo con formato inválido |
+| ORA-02291 | FK: el padre no existe | `ID_CARRERA` = 0 (el "Seleccione") o un id que no existe |
+| ORA-02292 | FK: tiene hijos | borraste `ESTUDIANTES` antes que `DOMICILIO`/`ESTUDIANTE_MATERIA` |
+| ORA-12899 | Valor demasiado grande | texto de más de 80 caracteres |
+| ORA-32795 / 32796 | No se puede insertar/actualizar una IDENTITY ALWAYS | pusiste `NO_CONTROL` en el INSERT o en el SET |
+| ORA-12541 / 12514 | No hay listener / servicio desconocido | Oracle apagado o servicio mal escrito en la URL (`orcl19c`) |
+| PLS-00306 | Número/tipo de argumentos erróneo | los `?` de `{call ...}` no coinciden con el SP |
+
+### 11.2 JDBC / Java
+| Mensaje | Causa |
+|---|---|
+| "Nombre de columna no válido" (en `rs.getXxx("X")`) | `X` no está en el SELECT (o tiene alias distinto) |
+| "Índice de columna no válido" | `setXxx(n, ...)` con un `n` mayor al número de `?`, o empezaste en 0 |
+| "Falta el parámetro IN o OUT en el índice: n" | te faltó un `setXxx` o el `registerOutParameter` |
+| "Conjunto de resultados agotado" / "operación no permitida" | hiciste `rs.getXxx` sin `rs.next()` |
+| `NumberFormatException` | `parseInt`/`parseDouble` con texto no numérico |
+| `NullPointerException` en `getFechaNacimiento().getTime()` | fecha no seleccionada: valida `fechaNac == null` |
+| `ClassCastException` en `(ItemCatalogo) getSelectedItem()` | el combo tiene Strings: falta Type Parameters / el modelo se llenó con `String[]` |
+| "unreported exception AppException" | llamaste a un método con `throws AppException` sin try/catch |
+| "constructor Alumno in class Alumno cannot be applied" | cambiaste el constructor: corrige cada `new Alumno(` |
+| `ClassNotFoundException oracle.jdbc...` / "No suitable driver" | falta `ojdbc11` en el pom o Maven no descargó (Clean and Build) |
+
+### 11.3 Método para depurar en el examen
+1. Lee el **log** (`logs/crud-alumnos.log` o la consola): el `Caused by: java.sql.SQLException: ORA-xxxxx` dice exactamente qué pasó.
+2. Copia el SQL del DAO a SQL Developer, cambia los `?` por valores y ejecútalo. Si falla ahí, el problema es el SQL, no Java.
+3. Cuenta los `?` y compáralos con los `setXxx` (1, 2, 3... en orden).
+4. ¿Hiciste `COMMIT` en SQL Developer? Si no, Java no ve los datos que insertaste ahí.
+5. Si la BD quedó sucia: ejecuta `C2 - Restaurar Datos`.
+
+---
+
+## 12. Fallas que ya tiene el proyecto
+
+Sirven como ejercicios de "encuentra y corrige":
 
 | # | Dónde | Problema | Corrección |
-|---|-------|----------|------------|
-| 1 | `VentanaAlta` línea `log.info("Alumno guardado, número de control: {}")` | Tiene `{}` pero no se pasa el valor: el log imprime literal `{}` (se ve en `logs/crud-alumnos.log`) | `log.info("Alumno guardado, número de control: {}", altaEstudiante);` |
-| 2 | `VentanaAlta` `catch (Exception e)` | Muestra "Error." y pierde el mensaje traducido de `MensajesError` | `catch (AppException e)` y mostrar `e.getMessage()`; `log.warn("Alta rechazada: {}", e.getMessage());` |
-| 3 | `AlumnoController` | Buscar/editar/eliminar usan `ArrayList` en memoria, no la BD | Sección 4 |
-| 4 | `VentanaBaja.jBElminar` | No valida que el número de control no esté vacío y no avisa si no se eliminó | Sección 4.3 |
-| 5 | Mensaje del promedio | Dice "rango (0-100)" pero la validación es 0 a 10 | Cambiar texto a "(0-10)" |
-| 6 | `Alumno.getProemdio()` | Error de dedo en el nombre del getter | Renombrar a `getPromedio()` (y sus usos) |
-| 7 | `pom.xml` `exec.mainClass` | Apunta a `com.mycompany.tp_u2_a3.TP_U2_A3`, que no existe | `<exec.mainClass>app.Main</exec.mainClass>` |
-| 8 | `VentanaConsulta.jTableAlumnosMouseClicked` | Usa `fila >= 0 \|\| columna != 5` (debería ser `&&`) y busca en el `ArrayList` | Usar `&&` o quitarlo: el botón "Ver" ya consulta la BD |
-| 9 | `ControllerPDF` | La tabla tiene 4 columnas pero solo agrega 2 celdas por alumno → filas desfasadas; además recibe `List<Alumno>` y la consulta da `AlumnoResumen` | Recibir `List<AlumnoResumen>` y agregar 4 celdas (no_control, nombre, correo, carrera) |
-| 10 | `VentanaEdicion` / `VentanaBaja` `cargarCatalogos` | Si falla la BD, la excepción sale del constructor y la ventana no abre sin mensaje claro | try/catch como en `VentanaAlta` |
-| 11 | `Conexion` | Usuario y contraseña escritos en el código | En un proyecto real, en un archivo `.properties` fuera del repositorio |
-
-**Ojo con la dependencia `validacion-alumno`:** es una librería propia (carpeta
-`libreria_Validacion_Alumno-main`). No está en Maven Central, así que antes de compilar el
-proyecto principal hay que instalarla en tu repositorio local: abrir ese proyecto en NetBeans y
-hacer **Clean and Build** (o `mvn install` en su carpeta).
+|---|---|---|---|
+| 1 | `AlumnoController`, `VentanaEdicion`, `VentanaBaja`, `VentanaBuscarAlumno`, `VentanaConsulta.jTableAlumnosMouseClicked` | Usan el `ArrayList` en memoria, no la BD | Sección 8 |
+| 2 | `VentanaAlta` | `log.info("...: {}")` sin argumento → en el log sale `{}` literal | `log.info("...: {}", altaEstudiante)` |
+| 3 | `VentanaAlta` | `catch (Exception e)` muestra "Error." y se pierde el mensaje traducido | `catch (AppException e)` + `e.getMessage()` |
+| 4 | `VentanaAlta` / `VentanaEdicion` | Mensaje "rango (0-100)", pero el rango es 0–10 | Corregir el texto |
+| 5 | `VentanaEdicion` | No valida que la calle no esté vacía (el alta sí) → ORA-01400 | Agregar la validación |
+| 6 | `VentanaBaja` | No valida el número de control antes de eliminar | Sección 8.5 |
+| 7 | `VentanaBaja` | No llena `jDCFechaNac` al buscar (la Edición sí) | `jDCFechaNac.setDate(...)` si la ventana lo tiene |
+| 8 | `VentanaEdicion` / `VentanaBaja` `cargarCatalogos` | Sin try/catch: si falla la BD, la ventana no abre y no muestra mensaje | try/catch como en `VentanaAlta` |
+| 9 | `VentanaHome` | Atrapa la `AppException` con `System.getLogger(...)` y hace `dispose()` aunque falle → la app se queda sin ventanas | Usar `log.error` + `JOptionPane` y no hacer `dispose` si falla |
+| 10 | `VentanaConsulta` | `if (fila >= 0 \|\| columna != 5)` debería ser `&&` | Corregir o quitar (el botón "Ver" ya consulta la BD) |
+| 11 | `ControllerPDF` | 4 columnas pero 2 celdas por fila; recibe `Alumno` | Receta 9.14 |
+| 12 | `Alumno.getProemdio()` | Error de dedo | Renombrar a `getPromedio()` (Refactor → Rename) |
+| 13 | `pom.xml` | `exec.mainClass` apunta a una clase que no existe | `app.Main` |
+| 14 | `CatalogoDAO` | `System.out.println` del hilo en un DAO | Quitarlo o cambiarlo a `log.debug` |
 
 ---
 
-## 7. Preguntas tipo examen
+## 13. Preguntas teóricas
 
-1. ¿Qué diferencia hay entre `executeQuery` y `executeUpdate`? ¿Qué regresa cada uno?
-2. ¿Por qué se usa `PreparedStatement` con `?` en lugar de concatenar Strings?
-3. ¿Desde qué número se cuentan los `?`?
-4. ¿Por qué en la plantilla SELECT con parámetros el `ResultSet` va en un try anidado?
-5. ¿Qué cierra el try-with-resources y en qué orden?
-6. ¿Cuándo usas `while (rs.next())` y cuándo `if (rs.next())`?
-7. ¿Cómo conviertes un `java.util.Date` a `java.sql.Date`?
-8. ¿Qué pasa si haces un `UPDATE` sin `WHERE`?
-9. ¿Qué es una transacción? ¿Qué hacen `setAutoCommit(false)`, `commit()` y `rollback()`?
-10. ¿Por qué al eliminar un alumno hay que borrar primero en `ESTUDIANTE_MATERIA`? ¿Qué error da si no?
-11. ¿Para qué sirve `AppException` y qué recibe en su constructor?
-12. ¿Qué hace `MensajesError.traducir` y qué método de `SQLException` usa?
-13. ¿Cuál es la diferencia entre `log.info` y `log.error`? ¿Por qué no se ven los `log.debug`?
-14. ¿Qué significan los `{}` en un mensaje de log? ¿Qué pasa si el último argumento es una excepción?
-15. ¿Qué diferencia hay entre `PreparedStatement` y `CallableStatement`? ¿Qué es un parámetro OUT?
-16. ¿Para qué sirve `SwingWorker`? ¿En qué hilo corre `doInBackground()` y en cuál `done()`?
-17. ¿Qué responsabilidades tiene cada capa (vista, controller, DAO, modelo)?
+1. ¿Qué responsabilidad tiene cada capa del MVC? ¿Qué no debe hacer el DAO?
+2. Explica el flujo de una excepción desde Oracle hasta la ventana. ¿Quién hace `throw`, quién `throws` y quién `catch`?
+3. ¿Por qué `AppException` extiende `Exception` y no `RuntimeException`? ¿Qué cambia?
+4. ¿Qué recibe `AppException` en su constructor y para qué sirve cada parámetro?
+5. ¿Qué método de `SQLException` usa `MensajesError` y cómo distingue el correo duplicado del número de control duplicado?
+6. `executeQuery` vs `executeUpdate` vs `execute`.
+7. ¿Por qué `PreparedStatement` y no concatenar? ¿Desde qué número se cuentan los `?`?
+8. ¿Por qué con parámetros el `ResultSet` va en un try anidado?
+9. `while (rs.next())` vs `if (rs.next())`.
+10. ¿Qué es una transacción? ¿Para qué sirven `setAutoCommit(false)`, `commit` y `rollback`? ¿Por qué el alta necesita una?
+11. ¿Cómo se obtiene el `NO_CONTROL` generado? (dos formas: `getGeneratedKeys` / `RETURNING INTO` + OUT)
+12. `PreparedStatement` vs `CallableStatement`. ¿Qué es un parámetro OUT y qué hay que hacer antes de `execute()`?
+13. ¿Por qué al eliminar se borra primero en `ESTUDIANTE_MATERIA` y `DOMICILIO`? ¿Qué error da si no?
+14. `GENERATED ALWAYS` vs `GENERATED BY DEFAULT`.
+15. ¿Qué hace `toString()` en `ItemCatalogo` y por qué el combo muestra el nombre?
+16. ¿Para qué sirve el registro "Seleccione una carrera" con id 0?
+17. ¿Por qué `Alumno` no tiene setters?
+18. ¿Cómo conviertes `java.util.Date` a `java.sql.Date`?
+19. Niveles de log; ¿qué hace `{}`? ¿Qué pasa si el último argumento es una excepción?
+20. ¿Para qué sirve `SwingWorker`? ¿En qué hilo corren `doInBackground` y `done`?
+21. ¿Qué es `JOIN ... USING` y en qué se diferencia de `JOIN ... ON`? ¿Para qué un `LEFT JOIN`?
+22. ¿Por qué el SP recibe las materias como `'1,2,3'`?
 
-### Ejercicios para "moverle"
-- [ ] Implementar la sección 4 (buscar, actualizar y eliminar contra la BD) y probar el ciclo completo: alta → consulta → edición → consulta → baja → consulta.
-- [ ] Corregir los errores 1, 2 y 5 de la sección 6 y revisar el archivo de log.
-- [ ] Agregar el `case 2292` en `MensajesError` y provocarlo borrando un alumno sin borrar sus materias.
-- [ ] Cambiar la baja física por una baja lógica (`ESTATUS = 'N'`) y filtrar la consulta con `WHERE ESTATUS = 'S'`.
-- [ ] Agregar a `VentanaConsulta` la opción "Todas las carreras" (id 0) y en el DAO usar un SELECT sin `WHERE` cuando el id sea 0.
-- [ ] Arreglar `ControllerPDF` para que exporte la tabla de la consulta.
-- [ ] Quitar a propósito el `con.commit()` del método `actualizarAlumno`, ejecutar y revisar en SQL Developer: ¿se guardó el cambio? ¿por qué no?
+---
+
+## 14. Simulacro de examen
+
+Tiempo sugerido: 2 horas. Antes de empezar, ejecuta `C2 - Restaurar Datos`.
+
+**Parte 1 – Completar el CRUD (40 min)**
+1. Implementa `consultarPorNoControl`, `actualizarAlumno` y `eliminarAlumno` en el DAO (sección 8).
+2. Conecta Edición, Baja y BuscarAlumno a la BD.
+3. Prueba: busca a Maria (1), cámbiale la calle y una materia, y verifica en SQL Developer:
+   ```sql
+   SELECT * FROM DOMICILIO WHERE NO_CONTROL = 1;
+   SELECT * FROM ESTUDIANTE_MATERIA WHERE NO_CONTROL = 1;
+   ```
+4. Elimina a Carlos (2) y verifica que no quede nada suyo en las 3 tablas.
+
+**Parte 2 – Agregar un campo (40 min)**
+5. Agrega el sexo del alumno (receta 9.2) en el alta, la edición y la consulta.
+
+**Parte 3 – Nueva funcionalidad (25 min)**
+6. Agrega a la consulta la opción "Todas las carreras" (9.5) y una columna "Promedio" (9.7).
+
+**Parte 4 – Manejo de errores (15 min)**
+7. Agrega a `MensajesError` los casos 2291, 2292 y el mensaje específico de `CK_ESTUDIANTES_PROMEDIO`.
+8. Provoca cada uno a propósito y verifica que se vea el mensaje amable en pantalla y la causa técnica en el log.
+9. Corrige las fallas 2, 3 y 4 de la sección 12.
+
+**Autoevaluación**
+- [ ] Ninguna consulta usa el `ArrayList`.
+- [ ] Toda operación con varias tablas está en una transacción o en un SP.
+- [ ] Ningún DAO tiene `JOptionPane`; ninguna vista tiene SQL.
+- [ ] Toda llamada al controller en la vista está en `try/catch (AppException)`.
+- [ ] Cada `log` con `{}` tiene su argumento.
+- [ ] Después de cada operación, lo verificaste en SQL Developer.
