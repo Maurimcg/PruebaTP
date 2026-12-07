@@ -334,8 +334,8 @@ public class VentanaAlta extends javax.swing.JFrame
             log.info("Alumno guardado, número de control: {}");
 
             JOptionPane.showMessageDialog(this,
-                    "Alumno: "+altaEstudiante+ " guardado correctamente.",
-                    "Éxito", 
+                    "Alumno guardado correctamente." + altaEstudiante,
+                    "Éxito",
                     JOptionPane.INFORMATION_MESSAGE);
             limpiar();
 

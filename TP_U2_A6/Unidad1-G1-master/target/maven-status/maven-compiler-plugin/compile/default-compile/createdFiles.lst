@@ -4,6 +4,7 @@ views\VentanaConsulta$6.class
 model\Domicilio.class
 views\VentanaAlta.class
 app\Main.class
+views\VentanaConsulta$8.class
 exception\AppException.class
 views\VentanaConsulta.class
 views\VentanaHome.class

@@ -77,111 +77,45 @@ public class AlumnoDAO
         }
         return materias;
     }
+//-------------------------------------------------------------------------------
+    public int agregarAlumno(Alumno alumno) throws AppException {
 
-    public int agregarAlumno(Alumno alumno) throws AppException
-    {
+  
+    String sql = "{call SP_INSERTAR_ALUMNO(?, ?, ?, ?, ?, ?, ?, ?)}";
 
-        String sql = "{call SP_INSERTAR_ALUMNO(?, ?, ?, ?, ?, ?, ?, ?)}";
 
-        StringBuilder materias = new StringBuilder();
-        for (ItemCatalogo materia : alumno.getMaterias())
-        {
-            if (materias.length() > 0)
-            {
-                materias.append(",");
-            }
-            materias.append(materia.getId());
+    StringBuilder materias = new StringBuilder();
+    for (ItemCatalogo materia : alumno.getMaterias()) {
+        if (materias.length() > 0) {
+            materias.append(",");
         }
-
-        try (Connection con = Conexion.obtenerConexion(); CallableStatement cs = con.prepareCall(sql))
-        {
-
-            cs.setString(1, alumno.getNombre());
-            cs.setString(2, alumno.getCorreo());
-            cs.setInt(3, alumno.getCarrera().getId());
-            cs.setDouble(4, alumno.getProemdio());
-            cs.setDate(5, new java.sql.Date(alumno.getFechaNacimiento().getTime()));
-            cs.setString(6, alumno.getDomicilio().getCalle());
-            cs.setString(7, materias.toString());
-
-            cs.registerOutParameter(8, Types.INTEGER);
-
-            cs.execute();
-
-            return cs.getInt(8);
-
-        } catch (SQLException e)
-        {
-
-            throw new AppException(MensajesError.traducir(e), e);
-        }
+        materias.append(materia.getId());
     }
-//    public int agregarAlumno(Alumno alumno) throws AppException
-//    {
-//
-//        String sqlEstudiante = "INSERT INTO ESTUDIANTES "
-//                + "(NOMBRE, CORREO, ID_CARRERA, PROMEDIO, FECHA_NACIMIENTO) "
-//                + "VALUES (?, ?, ?, ?, ?)";
-//        String sqlDomicilio = "INSERT INTO DOMICILIO (NO_CONTROL, CALLE) VALUES (?, ?)";
-//        String sqlMateria = "INSERT INTO ESTUDIANTE_MATERIA (NO_CONTROL, ID_MATERIA) VALUES (?, ?)";
-//
-//        try (Connection con = Conexion.obtenerConexion())
-//        {
-//
-//            //se desactiva el autocommit
-//            con.setAutoCommit(false);
-//
-//            try (PreparedStatement psEst = con.prepareStatement(sqlEstudiante, new String[]
-//            {
-//                "NO_CONTROL"
-//            }); PreparedStatement psDom = con.prepareStatement(sqlDomicilio); PreparedStatement psMat = con.prepareStatement(sqlMateria))
-//            {
-//
-//                // NOMBRE, CORREO, ID_CARRERA, PROMEDIO, FECHA_NACIMIENTO
-//                //    1       2         3          4            5
-//                psEst.setString(1, alumno.getNombre());
-//                psEst.setString(2, alumno.getCorreo());
-//                psEst.setInt(3, alumno.getCarrera().getId());
-//                psEst.setDouble(4, alumno.getProemdio());
-//
-//                psEst.setDate(5, new java.sql.Date(alumno.getFechaNacimiento().getTime()));
-//                psEst.executeUpdate();
-//
-//                int noControl;
-//                try (ResultSet rs = psEst.getGeneratedKeys())
-//                {
-//                    rs.next();
-//                    noControl = rs.getInt(1);
 
-////de las tablas el ResultSet, apuntando al no.Control de la tabla, es para la insercion de las siguientes tablas
-//                }
-//
-//                // 2) DOMICILIO
-//                psDom.setInt(1, noControl);
-//                psDom.setString(2, alumno.getDomicilio().getCalle());
-//                psDom.executeUpdate();
-//
-//                // 3) ESTUDIANTE_MATERIA
-//                for (ItemCatalogo materia : alumno.getMaterias())
-//                {
-//                    psMat.setInt(1, noControl);
-//                    psMat.setInt(2, materia.getId());
-//                    psMat.executeUpdate();
-//                }
-//
-//                con.commit();
-//                return noControl;
-//
-//            } catch (SQLException e)
-//            {
-//                con.rollback();
-//                throw e;
-//            }
-//
-//        } catch (SQLException e)
-//        {
-//            throw new AppException(MensajesError.traducir(e), e);
-//        }
-//    }
+   
+    try (Connection con = Conexion.obtenerConexion();
+         CallableStatement cs = con.prepareCall(sql)) {
+
+        
+        cs.setString(1, alumno.getNombre());
+        cs.setString(2, alumno.getCorreo());
+        cs.setInt(3, alumno.getCarrera().getId());
+        cs.setDouble(4, alumno.getProemdio());
+        cs.setDate(5, new java.sql.Date(alumno.getFechaNacimiento().getTime()));
+        cs.setString(6, alumno.getDomicilio().getCalle());
+        cs.setString(7, materias.toString());
+
+        
+        cs.registerOutParameter(8, Types.INTEGER);
+
+        cs.execute();
+
+        return cs.getInt(8);  
+
+    } catch (SQLException e) {
+
+        throw new AppException(MensajesError.traducir(e), e);
+    }
+    }
 
 }
